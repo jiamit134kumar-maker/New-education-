@@ -1,0 +1,180 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "live_banner": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true"
+    },
+
+    "promo_banners": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true"
+    },
+
+    "meta": {
+      "versions": {
+        ".read": true,
+        "$classId": {
+          ".write": "auth != null && auth.token.email_verified === true && newData.isNumber()"
+        }
+      },
+      "total_students": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email_verified === true && newData.isNumber() && newData.val() >= 0"
+      }
+    },
+
+    "user_codes": {
+      ".read": "auth != null",
+      "$code": {
+        ".write": "auth != null && auth.token.email_verified === true && (!data.exists() || data.child('uid').val() === auth.uid || auth.token.email === 'jiamit134kumar@gmail.com')",
+        ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'full_name', 'chat_password_hash']) && (newData.child('uid').val() === auth.uid || auth.token.email === 'jiamit134kumar@gmail.com'))"
+      }
+    },
+
+    "chat_groups": {
+      ".read": "auth != null",
+      "$groupId": {
+        ".write": "auth != null && auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true",
+        "last_message": {
+          ".write": "auth != null && newData.isString() && newData.val().length <= 500"
+        },
+        "last_message_at": {
+          ".write": "auth != null && newData.isNumber()"
+        },
+        "frozen_until": {
+          ".write": "auth != null && ((auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true) || (data.exists() && data.isNumber() && data.val() <= now && !newData.exists()))"
+        }
+      }
+    },
+
+    "chat_messages": {
+      "$chatId": {
+        ".read": "auth != null && (!$chatId.beginsWith('personal_') || $chatId.contains(auth.uid) || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))",
+        ".write": "auth != null && auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true",
+        "$msgId": {
+          ".write": "auth != null && (!$chatId.beginsWith('personal_') || $chatId.contains(auth.uid)) && ((newData.exists() && newData.child('sender_id').val() === auth.uid && (!data.exists() || data.child('sender_id').val() === auth.uid)) || (data.exists() && !newData.exists() && data.child('sender_id').val() === auth.uid) || (data.exists() && newData.exists() && data.child('sender_id').val() === newData.child('sender_id').val() && data.child('text').val() === newData.child('text').val() && newData.child('is_seen').val() === true) || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['chat_id', 'sender_id', 'created_at']) && (!$chatId.beginsWith('personal_') || !newData.child('text').exists() || newData.child('text').val().length <= 1000))"
+        }
+      }
+    },
+
+    "personal_contacts": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))",
+        "$chatId": {
+          ".write": "auth != null && (auth.uid === $uid || ($chatId.beginsWith('personal_') && $chatId.contains(auth.uid)) || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))"
+        }
+      }
+    },
+
+    "personal_image_limits": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))",
+        "$date": {
+          ".write": "auth != null && (auth.uid === $uid || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
+        }
+      }
+    },
+
+    "hw_stats": {
+      ".read": "auth != null",
+      "$hwId": {
+        ".write": "auth != null"
+      }
+    },
+
+    "test_feed": {
+      ".read": "auth != null",
+      "$testId": {
+        ".write": "auth != null && (!data.exists() || newData.exists() || data.child('createdByUid').val() === auth.uid || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))"
+      }
+    },
+
+    "test_questions": {
+      ".read": "auth != null",
+      "$testId": {
+        ".write": "auth != null && (!data.exists() || newData.exists() || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))"
+      }
+    },
+
+    "test_scores": {
+      "$testId": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && (auth.uid === $uid || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))",
+          ".validate": "!newData.exists() || (newData.child('uid').val() === $uid && newData.child('score').isNumber())"
+        }
+      }
+    },
+
+    "test_daily_quota": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))",
+        "$date": {
+          ".write": "auth != null && (auth.uid === $uid || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 50"
+        }
+      }
+    },
+
+    "student_test_totals": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && (auth.uid === $uid || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))",
+        ".validate": "newData.isNumber() && newData.val() >= 0"
+      }
+    },
+
+    "test_leaderboard_top7": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+
+    "weekly_scores": {
+      "$weekKey": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && (auth.uid === $uid || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))",
+          ".validate": "!newData.exists() || (newData.child('uid').val() === $uid && newData.child('score').isNumber() && newData.child('score').val() >= 0)"
+        }
+      }
+    },
+
+    "leaderboard_badges": {
+      "current": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+
+    "orphaned_media": {
+      "profile_photos": {
+        ".read": "auth != null && auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true",
+        "$entryId": {
+          ".write": "auth != null && ((newData.exists() && newData.child('uid').val() === auth.uid) || (auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true))"
+        }
+      }
+    },
+
+    "diagram_audio_registry": {
+      ".read": "auth != null && auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true",
+      ".write": "auth != null && auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true"
+    },
+
+    "system_usage": {
+      ".read": "auth != null && auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true",
+      ".write": "auth != null"
+    },
+
+    "_health_check": {
+      "$pingId": {
+        ".read": "auth != null && auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true",
+        ".write": "auth != null && auth.token.email === 'jiamit134kumar@gmail.com' && auth.token.email_verified === true"
+      }
+    }
+  }
+}

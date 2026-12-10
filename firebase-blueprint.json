@@ -1,0 +1,387 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Registered coaching student profile with class assignment, status, and progress metrics.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "user_code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "full_name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "class_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mobile_number": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[6-9][0-9]{9}$"
+        },
+        "avatar_url": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "chat_password_hash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "frozen", "exited"]
+        },
+        "frozen_until": {
+          "type": "integer",
+          "description": "Epoch ms timestamp when freeze expires, or null."
+        },
+        "exited_at": {
+          "type": "integer",
+          "description": "Epoch ms timestamp when student exited, or null."
+        },
+        "progress_score": {
+          "type": "number"
+        },
+        "weekly_score": {
+          "type": "number"
+        },
+        "progress_trend": {
+          "type": "string",
+          "enum": ["up", "down", "flat"]
+        },
+        "joined_at": {
+          "type": "integer"
+        },
+        "user_code_locked": {
+          "type": "boolean",
+          "description": "True once the student has permanently locked their unique User ID."
+        }
+      },
+      "required": [
+        "uid",
+        "user_code",
+        "email",
+        "full_name",
+        "class_id",
+        "mobile_number",
+        "avatar_url",
+        "chat_password_hash",
+        "status",
+        "frozen_until",
+        "exited_at",
+        "progress_score",
+        "weekly_score",
+        "progress_trend",
+        "joined_at"
+      ]
+    },
+    "ClassBundle": {
+      "title": "ClassBundle",
+      "description": "Single-document bundled class metadata and subjects array (1 Read per Home screen).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "sort_order": {
+          "type": "integer"
+        },
+        "subjects": {
+          "type": "array",
+          "description": "Bounded array of up to 20 subject objects for this class."
+        }
+      },
+      "required": ["name", "sort_order", "subjects"]
+    },
+    "DailyContent": {
+      "title": "DailyContent",
+      "description": "Single-document bundled note, auto homework, and regular homework for a class, subject, and date.",
+      "type": "object",
+      "properties": {
+        "class_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subject_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "note": {
+          "type": "object"
+        },
+        "auto_homework": {
+          "type": "array"
+        },
+        "regular_homework": {
+          "type": "array"
+        }
+      },
+      "required": ["class_id", "subject_id", "date", "auto_homework", "regular_homework"]
+    },
+    "DashboardStats": {
+      "title": "DashboardStats",
+      "description": "Single-document bundled Admin Dashboard metrics (1 Read per Admin Dashboard load).",
+      "type": "object",
+      "properties": {
+        "total_students": { "type": "integer" },
+        "peak_students": { "type": "integer" },
+        "student_growth_percent": { "type": "integer" },
+        "total_subjects": { "type": "integer" },
+        "total_classes": { "type": "integer" },
+        "total_exit_students": { "type": "integer" },
+        "peak_exit_students": { "type": "integer" },
+        "exit_percent": { "type": "integer" },
+        "best_score_student": {
+          "type": "object",
+          "description": "Real highest progress_score active student, or null when no data exists."
+        },
+        "weekly_top_student": {
+          "type": "object",
+          "description": "Real highest weekly_score active student, or null when no data exists."
+        }
+      },
+      "required": [
+        "total_students",
+        "student_growth_percent",
+        "total_subjects",
+        "total_classes",
+        "total_exit_students",
+        "exit_percent",
+        "best_score_student",
+        "weekly_top_student"
+      ]
+    },
+    "SecurityConfig": {
+      "title": "SecurityConfig",
+      "description": "Hashed entry and admin gate configuration (no plain-text secrets).",
+      "type": "object",
+      "properties": {
+        "site_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "open_admission": { "type": "boolean" },
+        "entry_password_enabled": { "type": "boolean" },
+        "entry_password_hash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "admin_passcode_hash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "admin_email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        }
+      },
+      "required": [
+        "entry_password_enabled",
+        "entry_password_hash",
+        "admin_passcode_hash",
+        "admin_email"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Explicit admin registry document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["email", "role"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Registered teacher scoped to multiple allowed classes, strictly one single assigned subject, and selected Admin tools.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "allowedClasses": {
+          "type": "array",
+          "description": "List of class IDs the teacher is permitted to teach and upload notes for."
+        },
+        "assignedSubject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Strictly one single subject ID assigned to this teacher."
+        },
+        "allowedTools": {
+          "type": "array",
+          "description": "Permitted Admin drawer tool IDs (dashboard, students, upload, class_subject, group_chat, setting)."
+        },
+        "firstLoginDone": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "email",
+        "name",
+        "allowedClasses",
+        "assignedSubject",
+        "allowedTools",
+        "firstLoginDone",
+        "createdAt"
+      ]
+    },
+    "SystemRegistry": {
+      "title": "SystemRegistry",
+      "description": "Master-Admin-only integration registry storing Firebase profiles, Cloudinary profiles, and AI failover keys.",
+      "type": "object",
+      "properties": {
+        "firebase_profiles": { "type": "array" },
+        "active_firebase_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cloudinary_profiles": { "type": "array" },
+        "active_cloudinary_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ai_keys": { "type": "array" },
+        "updated_at": { "type": "integer" }
+      },
+      "required": [
+        "firebase_profiles",
+        "active_firebase_id",
+        "cloudinary_profiles",
+        "active_cloudinary_id",
+        "ai_keys",
+        "updated_at"
+      ]
+    },
+    "PublicRuntimeRouting": {
+      "title": "PublicRuntimeRouting",
+      "description": "Safe public runtime routing metadata (never contains secret API keys).",
+      "type": "object",
+      "properties": {
+        "active_firebase_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "active_cloudinary_cloudName": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "active_cloudinary_preset": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updated_at": { "type": "integer" }
+      },
+      "required": [
+        "active_firebase_id",
+        "active_cloudinary_cloudName",
+        "active_cloudinary_preset",
+        "updated_at"
+      ]
+    }
+  },
+  "firestore": {
+    "/students/{uid}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Student profile documents containing PII; readable only by owner or admin."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/ClassBundle" },
+      "description": "Class metadata with bundled subject cards array."
+    },
+    "/daily_content/{contentKey}": {
+      "schema": { "$ref": "#/entities/DailyContent" },
+      "description": "Bundled daily note, auto homework, and regular homework isolated by class_id."
+    },
+    "/app_meta/dashboard_stats": {
+      "schema": { "$ref": "#/entities/DashboardStats" },
+      "description": "Bundled admin dashboard metrics document."
+    },
+    "/app_security/config": {
+      "schema": { "$ref": "#/entities/SecurityConfig" },
+      "description": "Hashed entry and admin passcode configuration, site name, and admission gate."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin UID registry."
+    },
+    "/teachers/{encodedEmail}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Registered teachers scoped to multiple classes, one single subject, and assigned tools."
+    },
+    "/app_system/registry": {
+      "schema": { "$ref": "#/entities/SystemRegistry" },
+      "description": "Master-Admin-only Firebase, Cloudinary, and AI key registry."
+    },
+    "/app_routing/public_runtime": {
+      "schema": { "$ref": "#/entities/PublicRuntimeRouting" },
+      "description": "Public non-secret runtime routing for active Firebase ID and Cloudinary unsigned preset."
+    }
+  }
+}

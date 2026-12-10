@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="admBg" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#19162D"/>
+      <stop offset="58%" stop-color="#0E0F19"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </radialGradient>
+    <radialGradient id="admAura" cx="50%" cy="46%" r="38%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B0D12" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shieldRim" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="38%" stop-color="#F59E0B"/>
+      <stop offset="75%" stop-color="#B45309"/>
+      <stop offset="100%" stop-color="#FDE047"/>
+    </linearGradient>
+    <linearGradient id="shieldCore" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="55%" stop-color="#312E81"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="shieldSheen" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#312E81" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="crownGold" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="45%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#admBg)"/>
+  <circle cx="256" cy="248" r="196" fill="url(#admAura)"/>
+  <path d="M256 104 L384 152 L384 248 C384 328 326 382 256 410 C186 382 128 328 128 248 L128 152 Z" fill="url(#shieldRim)"/>
+  <path d="M256 122 L366 164 L366 246 C366 316 316 364 256 390 C196 364 146 316 146 246 L146 164 Z" fill="url(#shieldCore)"/>
+  <path d="M256 122 L256 390 C196 364 146 316 146 246 L146 164 Z" fill="url(#shieldSheen)"/>
+  <path d="M256 138 L352 174 L352 246 C352 306 308 349 256 373 C204 349 160 306 160 246 L160 174 Z" fill="none" stroke="#FDE68A" stroke-width="3" opacity="0.4"/>
+  <path d="M188 238 L200 184 L232 212 L256 172 L280 212 L312 184 L324 238 Z" fill="url(#crownGold)"/>
+  <rect x="190" y="246" width="132" height="14" rx="7" fill="url(#crownGold)"/>
+  <circle cx="200" cy="176" r="7" fill="#FEF3C7"/>
+  <circle cx="256" cy="162" r="8.5" fill="#FFFBEB"/>
+  <circle cx="312" cy="176" r="7" fill="#FEF3C7"/>
+  <path d="M256 274 C261 296 270 305 292 310 C270 315 261 324 256 346 C251 324 242 315 220 310 C242 305 251 296 256 274 Z" fill="#A5B4FC"/>
+  <circle cx="256" cy="310" r="8" fill="#FFFFFF"/>
+</svg>

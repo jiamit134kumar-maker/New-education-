@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <title>Sankalp Coaching</title>
+    <meta
+      name="description"
+      content="Smart Coaching Web Application for students and administrators with live class status, Hindi copy-style notes, AI homework verification, and offline-first chat."
+    />
+    <meta property="og:title" content="Sankalp Coaching" />
+    <meta
+      property="og:description"
+      content="Smart Coaching Web Application for students and administrators with live class status, Hindi copy-style notes, AI homework verification, and offline-first chat."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0B0F17" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Sankalp App" />
+    <link id="app-manifest" rel="manifest" href="/manifest.json" />
+    <link id="app-icon-svg" rel="icon" type="image/svg+xml" href="/icon-student.svg" />
+    <link id="app-icon-png" rel="icon" type="image/png" sizes="192x192" href="/icons/student-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <style>
+      html,
+      body,
+      #root {
+        background-color: #0b0f17;
+        color: #f8fafc;
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+      }
+      @keyframes sankalpBootSpin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes sankalpBootPulse {
+        0%,
+        100% {
+          opacity: 0.45;
+          transform: scale(0.96);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.04);
+        }
+      }
+      .sankalp-boot-shell {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background-color: #0b0f17;
+        color: #94a3b8;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      .sankalp-boot-ring {
+        width: 34px;
+        height: 34px;
+        border-radius: 9999px;
+        border: 2.5px solid rgba(59, 130, 246, 0.22);
+        border-top-color: #3b82f6;
+        animation: sankalpBootSpin 0.8s linear infinite;
+      }
+      .sankalp-boot-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background: #38bdf8;
+        animation: sankalpBootPulse 1.4s ease-in-out infinite;
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          window.__deferredInstallPrompt = null;
+          window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            window.__deferredInstallPrompt = e;
+            window.dispatchEvent(new CustomEvent('pwa-prompt-ready'));
+          });
+          window.addEventListener('appinstalled', function () {
+            window.__deferredInstallPrompt = null;
+            window.dispatchEvent(new CustomEvent('pwa-installed'));
+          });
+
+          var p = window.location.pathname || '';
+          if (p === '/admin' || p.indexOf('/admin/') === 0) {
+            var m = document.getElementById('app-manifest');
+            if (m) m.setAttribute('href', '/manifest-admin.json');
+            var s = document.getElementById('app-icon-svg');
+            if (s) s.setAttribute('href', '/icon-admin.svg');
+            var png = document.getElementById('app-icon-png');
+            if (png) png.setAttribute('href', '/icons/admin-192.png');
+            var t = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (t) t.setAttribute('content', 'Sankalp Admin');
+            document.title = 'Sankalp Coaching Admin';
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#0B0F17] text-[#0F172A] dark:bg-[#0F0F0F] dark:text-[#F1F1F1] antialiased selection:bg-blue-500/20">
+    <div id="root">
+      <div class="sankalp-boot-shell" aria-label="Loading application">
+        <div class="sankalp-boot-ring"></div>
+        <div class="sankalp-boot-dot"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

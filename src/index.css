@@ -1,0 +1,622 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-hindi: 'Noto Sans Devanagari', 'Inter', sans-serif;
+    color-scheme: light dark;
+  }
+
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #0B0F17;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  nav,
+  header,
+  aside,
+  button {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .notebook-paper,
+  .notebook-copy-page,
+  .math-text-inline,
+  .chat-message-text,
+  input,
+  textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+}
+
+.font-hindi {
+  font-family: var(--font-hindi);
+  line-height: 1.85;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* YouTube-style skeleton shimmer */
+@keyframes shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(229, 231, 235, 0.7) 25%,
+    rgba(243, 244, 246, 0.95) 50%,
+    rgba(229, 231, 235, 0.7) 75%
+  );
+  background-size: 800px 100%;
+  animation: shimmer 1.5s infinite linear;
+}
+
+@media (prefers-color-scheme: dark) {
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      rgba(39, 39, 42, 0.75) 25%,
+      rgba(55, 55, 60, 0.95) 50%,
+      rgba(39, 39, 42, 0.75) 75%
+    );
+    background-size: 800px 100%;
+  }
+}
+
+/* Authentic Hindi notebook paper background */
+.notebook-paper {
+  background-color: #FFFEFA;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 35px,
+    rgba(148, 163, 184, 0.16) 35px,
+    rgba(148, 163, 184, 0.16) 36px
+  );
+  background-position-y: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .notebook-paper {
+    background-color: #0B0D12;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent 35px,
+      rgba(255, 255, 255, 0.035) 35px,
+      rgba(255, 255, 255, 0.035) 36px
+    );
+  }
+}
+
+/* Subtle WhatsApp-inspired dot pattern for chat room */
+.chat-canvas {
+  background-color: #F3F4F6;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .chat-canvas {
+    background-color: #0B0B0D;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+}
+
+/* Safe area padding for notched iOS/Android screens */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Smooth modal / drawer animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-up {
+  animation: slideUp 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-in-left {
+  animation: slideInLeft 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Hide scrollbars cleanly where needed */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Top-to-bottom glowing cyan/blue AI scan laser animation */
+@keyframes scanBeam {
+  0% {
+    top: -10%;
+    opacity: 0.35;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    top: 96%;
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: -10%;
+    opacity: 0.35;
+  }
+}
+
+.animate-scan-beam {
+  animation: scanBeam 2.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Open Topper's Copy subtle vertical margin rule */
+.notebook-copy-page {
+  position: relative;
+}
+
+.notebook-copy-page::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12px;
+  width: 1px;
+  background-color: rgba(239, 68, 68, 0.18);
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .notebook-copy-page::before {
+    left: 20px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .notebook-paper {
+    background-color: #0B0D12;
+  }
+  .notebook-copy-page::before {
+    background-color: rgba(248, 113, 113, 0.12);
+  }
+}
+
+/* KaTeX clean inline & display sizing for Hindi + English textbook prose */
+.math-text-inline .katex {
+  font-size: 1.05em;
+  line-height: 1.4;
+}
+
+.math-text-inline .katex-display {
+  margin: 0.55rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.15rem;
+}
+
+/* Animated Labeled 2D/2.5D Science, Physics, Chemistry & Math SVG Diagrams */
+@keyframes diagramFlowArrow {
+  0% {
+    stroke-dashoffset: 32;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes diagramPulseDot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+}
+
+@keyframes diagramWaveLine {
+  0% {
+    stroke-dashoffset: 40;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.interactive-svg-stage > svg {
+  display: block;
+}
+
+.interactive-svg-stage .flow-arrow {
+  stroke-dasharray: 8 6;
+  animation: diagramFlowArrow 1.8s linear infinite;
+}
+
+.interactive-svg-stage .pulse-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: diagramPulseDot 1.6s ease-in-out infinite;
+}
+
+.interactive-svg-stage .wave-line {
+  stroke-dasharray: 10 6;
+  animation: diagramWaveLine 2s linear infinite;
+}
+
+/* Instant Play / Pause freeze for all SVG child animations */
+.interactive-svg-stage.diagram-paused,
+.interactive-svg-stage.diagram-paused *,
+.diagram-paused,
+.diagram-paused * {
+  animation-play-state: paused !important;
+}
+
+/* True Progressive Blackboard Step-by-Step Draw-In (Future hidden, Past 0.78, Active draws live) */
+@keyframes stepBlackboardDrawIn {
+  0% {
+    opacity: 0;
+    transform: translateY(5px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.interactive-svg-stage.progressive-blackboard [data-step] {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+
+.interactive-svg-stage.progressive-blackboard [data-step].step-hidden {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.interactive-svg-stage.progressive-blackboard [data-step].step-completed {
+  opacity: 1;
+}
+
+.interactive-svg-stage.progressive-blackboard [data-step].step-active-draw {
+  opacity: 1;
+  animation: stepBlackboardDrawIn 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* UniversalDiagramRenderer 60fps Zero-Filter Progressive Draw (Budget Android Safe) */
+@keyframes udrRevealPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes udrStrokeDraw {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.udr-stage .udr-step-hidden {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.udr-stage .udr-step-done {
+  opacity: 1;
+}
+
+.udr-stage .udr-step-active {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 1;
+  animation: udrRevealPop 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.udr-stage .udr-draw-stroke {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: udrStrokeDraw 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Full-Body 3D Teacher Avatar 60fps GPU Motion, Mouth-Level Wave Ripples & Hand Emphasis Aura */
+@keyframes teacherTeachSway {
+  0% {
+    transform: translate3d(0, 0px, 0) scale(1) rotate(-1.6deg);
+  }
+  25% {
+    transform: translate3d(0, -2px, 0) scale(1.01) rotate(0.3deg);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scale(1.016) rotate(1.8deg);
+  }
+  75% {
+    transform: translate3d(0, -1.5px, 0) scale(1.008) rotate(-0.4deg);
+  }
+  100% {
+    transform: translate3d(0, 0px, 0) scale(1) rotate(-1.6deg);
+  }
+}
+
+@keyframes teacherIdleBreathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -1.5px, 0) scale(1.008);
+  }
+}
+
+@keyframes teacherEyeBlink {
+  0%,
+  44%,
+  48%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  46%,
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes teacherHandExplain {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0px);
+  }
+  40% {
+    transform: rotate(5deg) translateY(-2.5px);
+  }
+  75% {
+    transform: rotate(-2.5deg) translateY(1px);
+  }
+}
+
+@keyframes teacherMouthArcWave {
+  0% {
+    opacity: 0.2;
+    transform: translate3d(2px, 0, 0) scale(0.86);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.04);
+  }
+  100% {
+    opacity: 0.15;
+    transform: translate3d(-2.5px, 0, 0) scale(1.1);
+  }
+}
+
+@keyframes teacherHandAuraPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.18);
+  }
+}
+
+.teacher-avatar-speaking {
+  will-change: transform;
+  transform-origin: 50% 88%;
+  animation: teacherTeachSway 3.1s ease-in-out infinite;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
+.teacher-avatar-idle {
+  will-change: transform;
+  transform-origin: 50% 88%;
+  animation: teacherIdleBreathe 3.4s ease-in-out infinite;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
+.teacher-avatar-still {
+  transform-origin: 50% 88%;
+  transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
+.teacher-eye-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: teacherEyeBlink 4.8s ease-in-out infinite;
+}
+
+.teacher-hand-explain {
+  transform-box: fill-box;
+  transform-origin: 85% 25%;
+  animation: teacherHandExplain 1.6s ease-in-out infinite;
+}
+
+.teacher-mouth-arc-1,
+.teacher-mouth-arc-2,
+.teacher-mouth-arc-3 {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: teacherMouthArcWave 0.9s ease-out infinite;
+}
+
+.teacher-mouth-arc-1 {
+  animation-delay: 0ms;
+}
+
+.teacher-mouth-arc-2 {
+  animation-delay: 150ms;
+}
+
+.teacher-mouth-arc-3 {
+  animation-delay: 300ms;
+}
+
+.teacher-hand-aura {
+  will-change: transform, opacity;
+  animation: teacherHandAuraPulse 1.45s ease-in-out infinite;
+}
+
+/* Cinematic Documentary Kinetic Captions & Intro Showcase (60fps GPU-only) */
+@keyframes docCaptionSlideLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes docCaptionRiseBottom {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes docCaptionPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes docIntroTitleReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translate3d(0, 12px, 0);
+    letter-spacing: 0.04em;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+    letter-spacing: 0;
+  }
+}
+
+.doc-caption-slide-left {
+  animation: docCaptionSlideLeft 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.doc-caption-rise-bottom {
+  animation: docCaptionRiseBottom 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.doc-caption-pop-in {
+  animation: docCaptionPopIn 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.doc-intro-title {
+  animation: docIntroTitleReveal 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.doc-living-grid {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interactive-svg-stage .flow-arrow,
+  .interactive-svg-stage .pulse-dot,
+  .interactive-svg-stage .wave-line,
+  .interactive-svg-stage.progressive-blackboard [data-step].step-active-draw,
+  .udr-step-active,
+  .udr-draw-stroke,
+  .doc-caption-slide-left,
+  .doc-caption-rise-bottom,
+  .doc-caption-pop-in,
+  .doc-intro-title {
+    animation: none;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Sankalp Coaching",
+  "description": "Smart Coaching Web Application for students and administrators with live class status, Hindi copy-style notes, AI homework verification, and offline-first chat.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

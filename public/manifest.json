@@ -1,0 +1,31 @@
+{
+  "id": "/sankalp-student-app",
+  "name": "Sankalp Coaching App",
+  "short_name": "Sankalp App",
+  "description": "Smart Coaching Student App with live class status, Hindi copy-style notes, interactive documentary diagrams, tests, and offline chat.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0B0F17",
+  "theme_color": "#0B0F17",
+  "icons": [
+    {
+      "src": "/icons/student-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/student-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-student.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

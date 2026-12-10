@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="stuBg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#141C2E"/>
+      <stop offset="58%" stop-color="#0D111A"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </radialGradient>
+    <radialGradient id="stuAura" cx="50%" cy="36%" r="36%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#2563EB" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B0D12" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bookLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="bookRight" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E40AF"/>
+    </linearGradient>
+    <linearGradient id="bookPage" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#7DD3FC"/>
+    </linearGradient>
+    <linearGradient id="goldSpark" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="45%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="beamUp" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#FBBF24" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#FEF3C7" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#stuBg)"/>
+  <circle cx="256" cy="240" r="196" fill="url(#stuAura)"/>
+  <path d="M190 278 L256 138 L322 278 Z" fill="url(#beamUp)"/>
+  <path d="M126 322 C164 300 218 302 256 328 C294 302 348 300 386 322 L374 342 C338 324 290 326 256 350 C222 326 174 324 138 342 Z" fill="#0F172A" opacity="0.88"/>
+  <path d="M122 238 C166 220 218 232 252 264 L252 338 C216 308 164 300 122 316 Z" fill="url(#bookLeft)"/>
+  <path d="M138 224 C178 210 222 224 252 254 L252 320 C220 292 178 282 138 296 Z" fill="url(#bookPage)" opacity="0.92"/>
+  <path d="M156 244 C186 236 218 245 238 262" fill="none" stroke="#2563EB" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+  <path d="M156 268 C186 260 218 268 238 284" fill="none" stroke="#2563EB" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+  <path d="M390 238 C346 220 294 232 260 264 L260 338 C296 308 348 300 390 316 Z" fill="url(#bookRight)"/>
+  <path d="M374 224 C334 210 290 224 260 254 L260 320 C292 292 334 282 374 296 Z" fill="url(#bookPage)" opacity="0.96"/>
+  <path d="M356 244 C326 236 294 245 274 262" fill="none" stroke="#1D4ED8" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+  <path d="M356 268 C326 260 294 268 274 284" fill="none" stroke="#1D4ED8" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+  <rect x="250" y="254" width="12" height="88" rx="6" fill="#38BDF8"/>
+  <path d="M256 108 C264 152 280 168 324 176 C280 184 264 200 256 244 C248 200 232 184 188 176 C232 168 248 152 256 108 Z" fill="url(#goldSpark)"/>
+  <path d="M256 134 C260 158 270 168 294 176 C270 184 260 194 256 218 C252 194 242 184 218 176 C242 168 252 158 256 134 Z" fill="#FFFBEB" opacity="0.88"/>
+  <circle cx="176" cy="158" r="6" fill="#38BDF8" opacity="0.85"/>
+  <circle cx="338" cy="154" r="5" fill="#FDE68A" opacity="0.9"/>
+  <circle cx="348" cy="198" r="3.5" fill="#7DD3FC" opacity="0.75"/>
+</svg>
