@@ -17,6 +17,7 @@ import {
   orderDirectCandidates,
   pingDirectAiKey,
   runDirectAiWithFailover,
+  sanitizeApiKey,
   type DirectAiKeyCandidate,
 } from './directAiClient';
 import {
@@ -94,15 +95,16 @@ export function getStatelessAiKeysPayload(): StatelessAiKeyPayload[] {
       ? cachedSyncedAiKeys
       : getCachedSystemRegistrySync()?.ai_keys || [];
   return sourceKeys
-    .filter((k) => Boolean(k?.apiKey?.trim()))
+    .filter((k) => Boolean(sanitizeApiKey(k?.apiKey || '')))
     .slice(0, 20)
     .map((k) => {
-      const resolved = detectEffectiveProvider(k.provider, k.baseUrl || '', k.apiKey || '');
+      const cleanKey = sanitizeApiKey(k.apiKey || '');
+      const resolved = detectEffectiveProvider(k.provider, k.baseUrl || '', cleanKey);
       return {
         id: k.id,
         provider: resolved.provider,
         baseUrl: resolved.baseUrl,
-        apiKey: k.apiKey.trim(),
+        apiKey: cleanKey,
         status: k.status === 'limit_hit' ? 'limit_hit' : 'active',
         limitHitDate: k.limitHitDate || '',
       };
@@ -139,14 +141,15 @@ export async function resolveActiveClientAiCandidates(options?: {
       const healthyStu = stuKeys.filter((k) => k.status === 'ready');
       const pool = healthyStu.length > 0 ? healthyStu : stuKeys;
       rawKeys = pool
-        .filter((k) => Boolean(k.apiKey?.trim()))
+        .filter((k) => Boolean(sanitizeApiKey(k.apiKey || '')))
         .map((k, idx) => {
-          const resolved = detectEffectiveProvider(k.provider, k.baseUrl || '', k.apiKey || '');
+          const cleanKey = sanitizeApiKey(k.apiKey || '');
+          const resolved = detectEffectiveProvider(k.provider, k.baseUrl || '', cleanKey);
           return {
             id: k.id,
             provider: resolved.provider,
             baseUrl: resolved.baseUrl,
-            apiKey: k.apiKey.trim(),
+            apiKey: cleanKey,
             status: 'active' as const,
             limitHitDate: '',
             displayLabel: `Student Key ${idx + 1}`,
@@ -164,14 +167,14 @@ export async function resolveActiveClientAiCandidates(options?: {
 
 /**
  * Fires a minimal 1-token real API ping directly over HTTPS from the browser
- * (supports Gemini, Groq, OpenRouter, and Other OpenAI-compatible HTTPS endpoints).
+ * (supports Gemini AQ./AIzaSy, Groq gsk_, OpenRouter sk-or-, and Other OpenAI-compatible HTTPS endpoints).
  */
 export async function testAiKey(
   provider: AiProviderType,
   baseUrl: string,
   apiKey: string
 ): Promise<AiKeyTestResult> {
-  const cleanKey = (apiKey || '').trim();
+  const cleanKey = sanitizeApiKey(apiKey);
   const resolved = detectEffectiveProvider(provider, baseUrl, cleanKey);
 
   if (!cleanKey) {
@@ -550,9 +553,9 @@ export function formatAiErrorMessage(err: unknown, httpStatus?: number): string 
     return 'AI Timeout — Tap Retry';
   }
   if (httpStatus === 401 || httpStatus === 403 || lower.includes('api_key_invalid')) {
-    return 'Invalid API Key — Check System & API';
+    return raw ? raw.slice(0, 150) : 'Authentication failed — check your API key in System & API';
   }
-  return (raw || 'AI generation failed — Tap Retry').replace(/\s+/g, ' ').slice(0, 140);
+  return (raw || 'AI generation failed — Tap Retry').replace(/\s+/g, ' ').slice(0, 150);
 }
 
 function buildBiharSubjectLanguageInstruction(subject: string): string {

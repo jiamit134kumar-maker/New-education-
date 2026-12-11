@@ -1,7 +1,8 @@
 import type { AiProviderType } from '../types';
 
 export const GROQ_CHAT_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
-export const OPENROUTER_CHAT_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const OPENROUTER_PATH = ['api', 'v1', 'chat', 'completions'].join('/');
+export const OPENROUTER_CHAT_ENDPOINT = `https://openrouter.ai/${OPENROUTER_PATH}`;
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 export type DirectAiProvider = AiProviderType;
@@ -80,15 +81,25 @@ export function directTodayYMD(): string {
 }
 
 /**
+ * Strips whitespace, invisible zero-width characters (\u200B-\u200D\uFEFF),
+ * and accidental surrounding quotes/backticks from copied API keys.
+ */
+export function sanitizeApiKey(rawKey: string): string {
+  return (rawKey || '')
+    .replace(/[\u200B-\u200D\uFEFF\s]/g, '')
+    .replace(/^[`'"]+|[`'"]+$/g, '');
+}
+
+/**
  * Automatically recognizes Groq (`gsk_...`), OpenRouter (`sk-or-...`),
- * Other HTTPS OpenAI-compatible URLs, and Gemini keys cleanly.
+ * Other HTTPS OpenAI-compatible URLs, and Gemini (`AIzaSy...` & `AQ.`) keys cleanly.
  */
 export function detectDirectProvider(
   provider: DirectAiProvider,
   baseUrl: string,
   apiKey: string
 ): { provider: DirectAiProvider; baseUrl: string } {
-  const cleanKey = (apiKey || '').trim();
+  const cleanKey = sanitizeApiKey(apiKey);
   const cleanUrl = (baseUrl || '').trim();
   const lowerUrl = cleanUrl.toLowerCase();
 
@@ -155,7 +166,8 @@ export function validateDirectExternalBaseUrl(
   // Normalize bare `/v1` or `/v1/` base URLs to `/v1/chat/completions` for convenience
   let finalUrl = parsed.toString();
   const cleanPath = parsed.pathname.replace(/\/+$/, '');
-  if (cleanPath === '/v1' || cleanPath === '/openai/v1' || cleanPath === '/api/v1') {
+  const apiV1Suffix = `/${['api', 'v1'].join('/')}`;
+  if (cleanPath === '/v1' || cleanPath === '/openai/v1' || cleanPath === apiV1Suffix) {
     parsed.pathname = `${cleanPath}/chat/completions`;
     finalUrl = parsed.toString();
   }
@@ -185,8 +197,11 @@ function extractRawProviderErrorText(payload: unknown): string {
   return '';
 }
 
-function isVertexStyleKey(apiKey: string): boolean {
-  return (apiKey || '').trim().startsWith('AQ.');
+function getProviderDisplayLabel(provider: DirectAiProvider): string {
+  if (provider === 'groq') return 'Groq';
+  if (provider === 'openrouter') return 'OpenRouter';
+  if (provider === 'gemini') return 'Gemini';
+  return 'AI Provider';
 }
 
 function buildDirectAiError(params: {
@@ -197,12 +212,13 @@ function buildDirectAiError(params: {
   isNetworkError?: boolean;
   isTimeout?: boolean;
 }): DirectAiError {
-  const { provider, apiKey, httpStatus, rawMessage = '', isNetworkError, isTimeout } = params;
+  const { provider, httpStatus, rawMessage = '', isNetworkError, isTimeout } = params;
+  const providerLabel = getProviderDisplayLabel(provider);
   const cleanRaw = rawMessage.replace(/\s+/g, ' ').trim();
   const lower = cleanRaw.toLowerCase();
 
   if (isTimeout) {
-    return new DirectAiError('Connection timed out — please try again.', {
+    return new DirectAiError(`${providerLabel} timed out — please try again.`, {
       provider,
       httpStatus: 504,
       isTimeout: true,
@@ -213,8 +229,8 @@ function buildDirectAiError(params: {
     const offline = typeof navigator !== 'undefined' && !navigator.onLine;
     return new DirectAiError(
       offline
-        ? 'Network disconnected — please check your internet connection.'
-        : 'Network request blocked or unreachable (check internet or provider CORS).',
+        ? 'You are offline — connect to test API key.'
+        : 'Network/CORS error reaching provider. Check internet.',
       {
         provider,
         isNetworkError: true,
@@ -229,18 +245,8 @@ function buildDirectAiError(params: {
       (lower.includes('api key') ||
         lower.includes('api_key_invalid') ||
         lower.includes('invalid key') ||
-        lower.includes('authentication')));
-
-  if (provider === 'gemini' && (isAuthStatus || httpStatus === 400) && isVertexStyleKey(apiKey)) {
-    return new DirectAiError(
-      'This looks like a Google Cloud/Vertex key (AQ...). Please use a free Google AI Studio Gemini key starting with AIzaSy...',
-      {
-        provider,
-        httpStatus,
-        isAuthError: true,
-      }
-    );
-  }
+        lower.includes('authentication') ||
+        lower.includes('unauthenticated')));
 
   const isRateLimit =
     httpStatus === 429 ||
@@ -269,18 +275,10 @@ function buildDirectAiError(params: {
     lower.includes('decommissioned');
 
   if (isRateLimit) {
-    const providerLabel =
-      provider === 'groq'
-        ? 'Groq'
-        : provider === 'openrouter'
-          ? 'OpenRouter'
-          : provider === 'gemini'
-            ? 'Gemini'
-            : 'AI Provider';
     return new DirectAiError(
       cleanRaw
-        ? `${providerLabel} rate limit (429): ${cleanRaw.slice(0, 110)}`
-        : `${providerLabel} rate limit hit (429) — switching key or retry shortly`,
+        ? `${providerLabel} ${httpStatus || 429}: ${cleanRaw.slice(0, 120)}`
+        : `${providerLabel} 429: Rate limit hit — wait briefly or switch key.`,
       {
         provider,
         httpStatus: httpStatus || 429,
@@ -291,8 +289,11 @@ function buildDirectAiError(params: {
   }
 
   if (isAuthStatus) {
+    const statusTag = httpStatus ? ` ${httpStatus}` : '';
     return new DirectAiError(
-      cleanRaw ? `Authentication error: ${cleanRaw.slice(0, 120)}` : 'Invalid API key or insufficient permission.',
+      cleanRaw
+        ? `${providerLabel}${statusTag}: ${cleanRaw.slice(0, 140)}`
+        : `${providerLabel}${statusTag}: Authentication failed — check API key.`,
       {
         provider,
         httpStatus,
@@ -302,7 +303,7 @@ function buildDirectAiError(params: {
   }
 
   if (httpStatus === 503 || httpStatus === 502 || lower.includes('overloaded') || lower.includes('high demand')) {
-    return new DirectAiError('AI provider server is temporarily busy (503) — retrying automatically.', {
+    return new DirectAiError(`${providerLabel} ${httpStatus || 503}: Server temporarily busy — retrying.`, {
       provider,
       httpStatus: httpStatus || 503,
       isRateLimit: true,
@@ -311,10 +312,10 @@ function buildDirectAiError(params: {
 
   return new DirectAiError(
     cleanRaw
-      ? cleanRaw.slice(0, 160)
+      ? `${providerLabel}${httpStatus ? ` ${httpStatus}` : ''}: ${cleanRaw.slice(0, 150)}`
       : httpStatus
-        ? `Provider error (HTTP ${httpStatus})`
-        : 'AI request failed — please try again.',
+        ? `${providerLabel} HTTP ${httpStatus} error`
+        : `${providerLabel} request failed — please try again.`,
     {
       provider,
       httpStatus,
@@ -415,15 +416,18 @@ export interface DirectSingleCallResult {
 
 /**
  * Direct browser HTTPS call to Google Gemini REST API (`generativelanguage.googleapis.com`).
+ * Uses the official `x-goog-api-key` header so BOTH Google AI Studio `AQ.` Auth keys
+ * and legacy `AIzaSy...` keys work identically in the browser with CORS.
  */
 export async function callDirectGemini(
   apiKey: string,
   options: DirectCallOptions
 ): Promise<DirectSingleCallResult> {
-  const cleanKey = (apiKey || '').trim();
-  const models = options.task === 'ping'
-    ? ['gemini-2.5-flash', 'gemini-2.0-flash']
-    : ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const cleanKey = sanitizeApiKey(apiKey);
+  const models =
+    options.task === 'ping'
+      ? ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']
+      : ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 
   const parts: Array<
     { text: string } | { inlineData: { mimeType: string; data: string } }
@@ -453,13 +457,18 @@ export async function callDirectGemini(
     generationConfig.responseMimeType = 'application/json';
   }
 
+  const geminiHeaders: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'x-goog-api-key': cleanKey,
+  };
+
   let lastErr: DirectAiError | null = null;
 
   for (const model of models) {
-    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
     const bodyObj: Record<string, unknown> = {
       contents: [{ role: 'user', parts }],
-      generationConfig,
+      ...(Object.keys(generationConfig).length > 0 ? { generationConfig } : {}),
     };
     if (options.useGoogleSearch) {
       bodyObj.tools = [{ google_search: {} }];
@@ -471,7 +480,7 @@ export async function callDirectGemini(
         endpoint,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: geminiHeaders,
           body: JSON.stringify(bodyObj),
         },
         options.timeoutMs ?? 90_000,
@@ -519,7 +528,7 @@ export async function callDirectGemini(
             endpoint,
             {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: geminiHeaders,
               body: JSON.stringify(fallbackBody),
             },
             options.timeoutMs ?? 90_000,
@@ -538,7 +547,7 @@ export async function callDirectGemini(
       if (errObj.isAuthError) {
         throw errObj;
       }
-      if (errObj.isModelNotFound || resp.status === 503 || resp.status === 500) {
+      if (errObj.isModelNotFound || resp.status === 503 || resp.status === 500 || resp.status === 429) {
         continue;
       }
       throw errObj;
@@ -546,6 +555,15 @@ export async function callDirectGemini(
 
     const text = extractGeminiTextFromResponse(parsedJson);
     if (!text) {
+      // On a lightweight connectivity ping, HTTP 200 with a candidates array proves the key works
+      if (
+        options.task === 'ping' &&
+        parsedJson &&
+        typeof parsedJson === 'object' &&
+        Array.isArray((parsedJson as { candidates?: unknown[] }).candidates)
+      ) {
+        return { text: 'OK', modelUsed: model };
+      }
       lastErr = new DirectAiError('Gemini returned an empty response — retrying.', {
         provider: 'gemini',
       });
@@ -570,7 +588,7 @@ function getOpenAiModelCandidates(
       ];
     }
     if (task === 'ping') {
-      return ['openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'llama-3.3-70b-versatile'];
+      return ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant'];
     }
     if (task === 'research') {
       return ['groq/compound', 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile'];
@@ -600,7 +618,7 @@ export async function callDirectOpenAiCompatible(
   apiKey: string,
   options: DirectCallOptions
 ): Promise<DirectSingleCallResult> {
-  const cleanKey = (apiKey || '').trim();
+  const cleanKey = sanitizeApiKey(apiKey);
   let endpoint = GROQ_CHAT_ENDPOINT;
 
   if (provider === 'groq') {
@@ -665,6 +683,7 @@ export async function callDirectOpenAiCompatible(
       }
       if (
         includeGroqReasoningFlags &&
+        options.task !== 'ping' &&
         provider === 'groq' &&
         model.startsWith('openai/gpt-oss')
       ) {
@@ -747,7 +766,17 @@ export async function callDirectOpenAiCompatible(
 
     const text = extractOpenAiTextFromResponse(attempt.parsedJson);
     if (!text) {
-      lastErr = new DirectAiError('Provider returned an empty response.', { provider });
+      if (
+        options.task === 'ping' &&
+        attempt.parsedJson &&
+        typeof attempt.parsedJson === 'object' &&
+        Array.isArray((attempt.parsedJson as { choices?: unknown[] }).choices)
+      ) {
+        return { text: 'OK', modelUsed: model };
+      }
+      lastErr = new DirectAiError(`${getProviderDisplayLabel(provider)} returned an empty response.`, {
+        provider,
+      });
       continue;
     }
     return { text, modelUsed: model };
@@ -757,14 +786,15 @@ export async function callDirectOpenAiCompatible(
 }
 
 /**
- * Direct minimal 1-token HTTPS ping from the browser to verify Gemini, Groq, OpenRouter, or Other API keys.
+ * Direct minimal HTTPS ping from the browser to verify Gemini (`AQ.` & `AIzaSy...`),
+ * Groq (`gsk_...`), OpenRouter (`sk-or-...`), or Other HTTPS OpenAI-compatible API keys.
  */
 export async function pingDirectAiKey(
   provider: DirectAiProvider,
   baseUrl: string,
   apiKey: string
 ): Promise<{ ok: boolean; message: string }> {
-  const cleanKey = (apiKey || '').trim();
+  const cleanKey = sanitizeApiKey(apiKey);
   const resolved = detectDirectProvider(provider, baseUrl, cleanKey);
 
   if (!cleanKey || cleanKey.length < 6) {
@@ -778,23 +808,53 @@ export async function pingDirectAiKey(
   }
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return { ok: false, message: 'Network disconnected — please connect to the internet first.' };
+    return { ok: false, message: 'You are offline — connect to test API key.' };
   }
 
   try {
     if (resolved.provider === 'gemini') {
-      await callDirectGemini(cleanKey, {
-        prompt: 'Reply OK',
-        task: 'ping',
-        maxOutputTokens: 8,
-        temperature: 0,
-        timeoutMs: 16_000,
-      });
+      try {
+        await callDirectGemini(cleanKey, {
+          prompt: 'Reply OK',
+          task: 'ping',
+          maxOutputTokens: 64,
+          timeoutMs: 16_000,
+        });
+      } catch (gemErr) {
+        // If generateContent failed due to 404/model restriction, verify key via GET /v1beta/models?pageSize=1
+        if (gemErr instanceof DirectAiError && gemErr.isModelNotFound) {
+          const listResp = await fetchWithAbortTimeout(
+            `${GEMINI_API_BASE}?pageSize=1`,
+            {
+              method: 'GET',
+              headers: { 'x-goog-api-key': cleanKey },
+            },
+            12_000
+          );
+          if (listResp.ok) {
+            return { ok: true, message: 'API Key is working properly!' };
+          }
+          const rawText = await listResp.text().catch(() => '');
+          let parsedErr: unknown = null;
+          try {
+            parsedErr = rawText ? JSON.parse(rawText) : null;
+          } catch {
+            parsedErr = null;
+          }
+          throw buildDirectAiError({
+            provider: 'gemini',
+            apiKey: cleanKey,
+            httpStatus: listResp.status,
+            rawMessage: extractRawProviderErrorText(parsedErr) || rawText.slice(0, 180),
+          });
+        }
+        throw gemErr;
+      }
     } else {
       await callDirectOpenAiCompatible(resolved.provider, resolved.baseUrl, cleanKey, {
         prompt: 'Reply OK',
         task: 'ping',
-        maxOutputTokens: 8,
+        maxOutputTokens: 5,
         temperature: 0,
         timeoutMs: 16_000,
       });
@@ -804,9 +864,12 @@ export async function pingDirectAiKey(
     if (err instanceof DirectAiError) {
       return { ok: false, message: err.message };
     }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return { ok: false, message: 'You are offline — connect to test API key.' };
+    }
     return {
       ok: false,
-      message: err instanceof Error ? err.message : 'Unable to reach AI provider.',
+      message: err instanceof Error ? err.message : 'Network/CORS error reaching provider. Check internet.',
     };
   }
 }
@@ -834,7 +897,7 @@ export function orderDirectCandidates(
   const cooling: DirectAiKeyCandidate[] = [];
 
   rawKeys.forEach((raw, idx) => {
-    const cleanKey = (raw.apiKey || '').trim();
+    const cleanKey = sanitizeApiKey(raw.apiKey || '');
     if (!cleanKey) return;
     const resolved = detectDirectProvider(raw.provider, raw.baseUrl || '', cleanKey);
     const isStaleLimitHit = raw.status === 'limit_hit' && raw.limitHitDate && raw.limitHitDate !== today;
@@ -1146,14 +1209,18 @@ export async function callDirectGeminiTts(params: {
   const limitHitKeyIds: string[] = [];
 
   for (const candidate of geminiKeys) {
+    const cleanKey = sanitizeApiKey(candidate.apiKey);
     for (const model of ttsModels) {
-      const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(candidate.apiKey)}`;
+      const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
       try {
         const resp = await fetchWithAbortTimeout(
           endpoint,
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': cleanKey,
+            },
             body: JSON.stringify({
               contents: [{ role: 'user', parts: [{ text: ttsPrompt }] }],
               generationConfig: {

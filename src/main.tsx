@@ -64,6 +64,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .then((reg) => {
+        reg.update().catch(() => {});
         prewarmActiveAssetsWithSw(reg);
         navigator.serviceWorker.ready
           .then((readyReg) => {

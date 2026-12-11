@@ -11,6 +11,7 @@ import {
 } from './aiRouter';
 import {
   pingDirectAiKey,
+  sanitizeApiKey,
   type DirectAiKeyCandidate,
 } from './directAiClient';
 
@@ -41,9 +42,6 @@ export function formatCleanStudentAiError(err: unknown, httpStatus?: number): st
   const raw = (err instanceof Error ? err.message : String(err || '')).trim();
   const lower = raw.toLowerCase();
 
-  if (lower.includes('google cloud/vertex key') || lower.includes('aizasy')) {
-    return raw.slice(0, 140);
-  }
   if (
     httpStatus === 503 ||
     lower.includes('503') ||
@@ -60,17 +58,18 @@ export function formatCleanStudentAiError(err: unknown, httpStatus?: number): st
     lower.includes('rate limit') ||
     lower.includes('resource_exhausted')
   ) {
-    return 'Rate limit hit — Tap Resume to continue';
+    return raw ? raw.slice(0, 140) : 'Rate limit hit — Tap Resume to continue';
   }
   if (
     httpStatus === 401 ||
     httpStatus === 403 ||
     lower.includes('api_key_invalid') ||
-    lower.includes('invalid api key') ||
     lower.includes('unauthorized') ||
     lower.includes('permission_denied')
   ) {
-    return 'Invalid API key — check your key in Profile → Setting → API Setup';
+    return raw
+      ? raw.slice(0, 140)
+      : 'API authentication failed — check your key in Profile → Setting → API Setup';
   }
   if (lower.includes('timed out') || lower.includes('timeout')) {
     return 'AI response timed out — Tap Resume to continue';
@@ -97,11 +96,11 @@ export async function testStudentApiKey(
   baseUrl: string,
   apiKey: string
 ): Promise<{ ok: boolean; message: string }> {
-  const cleanKey = (apiKey || '').trim();
+  const cleanKey = sanitizeApiKey(apiKey);
   const resolved = detectEffectiveProvider(provider, baseUrl, cleanKey);
 
   if (!cleanKey || cleanKey.length < 6) {
-    return { ok: false, message: '✗ Invalid API key or URL' };
+    return { ok: false, message: '✗ API key is too short — paste your full key' };
   }
   if (resolved.provider === 'other' && !resolved.baseUrl) {
     return { ok: false, message: '✗ Enter Provider Base URL first' };
@@ -192,19 +191,21 @@ export async function getOrderedStudentApiKeys(): Promise<{
 
 function toStudentDirectCandidates(keys: StudentApiKeyRecord[]): DirectAiKeyCandidate[] {
   return keys
-    .filter((k) => Boolean(k.apiKey?.trim()))
     .map((k, idx) => {
-      const resolved = detectEffectiveProvider(k.provider, k.baseUrl || '', k.apiKey || '');
+      const cleanKey = sanitizeApiKey(k.apiKey || '');
+      if (!cleanKey) return null;
+      const resolved = detectEffectiveProvider(k.provider, k.baseUrl || '', cleanKey);
       return {
         id: k.id,
         provider: resolved.provider,
         baseUrl: resolved.baseUrl,
-        apiKey: k.apiKey.trim(),
+        apiKey: cleanKey,
         status: 'active' as const,
         limitHitDate: '',
         displayLabel: `Key ${idx + 1}`,
       };
-    });
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 }
 
 async function applyStudentKeyMetaUpdates(

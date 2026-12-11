@@ -7,27 +7,31 @@ import firebaseAppletConfig from '../firebase-applet-config.json';
  * firebase-applet-config.json (with optional env var overrides for RTDB & Cloudinary).
  */
 
+function cleanEnv(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 export const FIREBASE_CONFIG = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || firebaseAppletConfig.apiKey || '',
+  apiKey: cleanEnv(import.meta.env.VITE_FIREBASE_API_KEY) || cleanEnv(firebaseAppletConfig.apiKey),
   authDomain:
-    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || firebaseAppletConfig.authDomain || '',
-  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL || '',
+    cleanEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN) || cleanEnv(firebaseAppletConfig.authDomain),
+  databaseURL: cleanEnv(import.meta.env.VITE_FIREBASE_DATABASE_URL),
   projectId:
-    import.meta.env.VITE_FIREBASE_PROJECT_ID || firebaseAppletConfig.projectId || '',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || firebaseAppletConfig.appId || '',
-  storageBucket: firebaseAppletConfig.storageBucket || '',
-  messagingSenderId: firebaseAppletConfig.messagingSenderId || '',
-  firestoreDatabaseId: firebaseAppletConfig.firestoreDatabaseId || '(default)',
+    cleanEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID) || cleanEnv(firebaseAppletConfig.projectId),
+  appId: cleanEnv(import.meta.env.VITE_FIREBASE_APP_ID) || cleanEnv(firebaseAppletConfig.appId),
+  storageBucket: cleanEnv(firebaseAppletConfig.storageBucket),
+  messagingSenderId: cleanEnv(firebaseAppletConfig.messagingSenderId),
+  firestoreDatabaseId: cleanEnv(firebaseAppletConfig.firestoreDatabaseId) || '(default)',
 };
 
 export const CLOUDINARY_CONFIG = {
-  cloudName: import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || '',
-  uploadPreset: import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || '',
+  cloudName: cleanEnv(import.meta.env.VITE_CLOUDINARY_CLOUD_NAME),
+  uploadPreset: cleanEnv(import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET),
 };
 
 /** Locked unique Admin Gmail ID verified strictly after Google Sign-In */
 export const ADMIN_EMAIL =
-  import.meta.env.VITE_ADMIN_EMAIL || 'jiamit134kumar@gmail.com';
+  cleanEnv(import.meta.env.VITE_ADMIN_EMAIL) || 'jiamit134kumar@gmail.com';
 
 /**
  * AI Vision & notes run directly over HTTPS from the browser using configured

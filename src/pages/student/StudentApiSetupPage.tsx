@@ -14,6 +14,7 @@ import {
 } from '../../lib/studentAiRouter';
 
 import { detectEffectiveProvider, GROQ_CHAT_ENDPOINT } from '../../lib/aiRouter';
+import { sanitizeApiKey } from '../../lib/directAiClient';
 
 interface StudentApiSetupPageProps {
   redirectNotice?: string;
@@ -106,11 +107,11 @@ export const StudentApiSetupPage: React.FC<StudentApiSetupPageProps> = ({
 
     // If already tested & verified -> Save directly to local IndexedDB (0 Firebase cost!)
     if (testedOk) {
-      const cleanKey = apiKey.trim();
+      const cleanKey = sanitizeApiKey(apiKey);
       const resolved = detectEffectiveProvider(provider, baseUrl, cleanKey);
 
       const duplicate = savedKeys.some(
-        (k) => k.provider === resolved.provider && k.apiKey === cleanKey
+        (k) => k.provider === resolved.provider && sanitizeApiKey(k.apiKey) === cleanKey
       );
       if (duplicate) {
         setStatusMessage({
@@ -154,7 +155,7 @@ export const StudentApiSetupPage: React.FC<StudentApiSetupPageProps> = ({
     }
 
     // Otherwise run real 1-token Test ping
-    const cleanKey = apiKey.trim();
+    const cleanKey = sanitizeApiKey(apiKey);
     if (!cleanKey) {
       setStatusMessage({
         type: 'error',

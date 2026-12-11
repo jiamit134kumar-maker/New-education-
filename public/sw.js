@@ -1,6 +1,6 @@
-const APP_SHELL_CACHE = 'sankalp-shell-v7';
-const CDN_CACHE = 'sankalp-cdn-v7';
-const AVATAR_CACHE = 'sankalp-avatar-v7';
+const APP_SHELL_CACHE = 'sankalp-shell-v8';
+const CDN_CACHE = 'sankalp-cdn-v8';
+const AVATAR_CACHE = 'sankalp-avatar-v8';
 const ALLOWED_CACHES = new Set([APP_SHELL_CACHE, CDN_CACHE, AVATAR_CACHE]);
 
 const PRECACHE_URLS = [
@@ -307,12 +307,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // SPA Navigation requests (/ or /admin): Network-First with 2000ms AbortController timeout -> /index.html fallback
-  if (request.mode === 'navigate') {
+  // SPA Navigation requests (/ or /admin) & /index.html: Network-First (2000ms, no-store) -> /index.html fallback
+  if (request.mode === 'navigate' || url.pathname === '/index.html') {
     event.respondWith(
       caches.open(APP_SHELL_CACHE).then(async (cache) => {
         try {
-          const fresh = await fetchWithTimeout(request, 2000);
+          const fresh = await fetchWithTimeout(request, 2000, { cache: 'no-store' });
           if (fresh && fresh.ok && fresh.type === 'basic') {
             cache.put('/index.html', fresh.clone()).catch(() => {});
             if (url.pathname === '/' || url.pathname === '/admin') {

@@ -160,14 +160,30 @@ function bindRegistrationListeners(reg: ServiceWorkerRegistration): void {
   });
 }
 
+const SW_AUTO_RELOAD_GUARD_KEY = 'sankalp_sw_controller_reloaded_v8';
+
 function attachServiceWorkerUpdateTracker(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
+  const hadInitialController = Boolean(navigator.serviceWorker.controller);
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (userInitiatedReload) {
       userInitiatedReload = false;
       window.location.reload();
+      return;
     }
+    if (!hadInitialController) return;
+    try {
+      if (window.sessionStorage.getItem(SW_AUTO_RELOAD_GUARD_KEY) === '1') {
+        return;
+      }
+      window.sessionStorage.setItem(SW_AUTO_RELOAD_GUARD_KEY, '1');
+    } catch {
+      // sessionStorage unavailable — avoid infinite loop by skipping auto-reload
+      return;
+    }
+    window.location.reload();
   });
 
   void navigator.serviceWorker

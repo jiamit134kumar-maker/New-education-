@@ -44,6 +44,7 @@ import {
   syncAiKeysToServer,
   testAiKey,
 } from '../../lib/aiRouter';
+import { sanitizeApiKey } from '../../lib/directAiClient';
 
 interface AdminSystemApiTabProps {
   onToast: (message: string) => void;
@@ -694,7 +695,8 @@ export const AdminSystemApiTab: React.FC<AdminSystemApiTabProps> = ({ onToast })
     setKeyTesting(true);
     setKeyTestResult(null);
     try {
-      const res = await testAiKey(keyProvider, keyBaseUrl, keySecretInput);
+      const cleanKey = sanitizeApiKey(keySecretInput);
+      const res = await testAiKey(keyProvider, keyBaseUrl, cleanKey);
       setKeyTestResult(res);
     } finally {
       setKeyTesting(false);
@@ -706,7 +708,8 @@ export const AdminSystemApiTab: React.FC<AdminSystemApiTabProps> = ({ onToast })
     setKeySaving(true);
     try {
       const now = Date.now();
-      const resolved = detectEffectiveProvider(keyProvider, keyBaseUrl, keySecretInput);
+      const cleanKey = sanitizeApiKey(keySecretInput);
+      const resolved = detectEffectiveProvider(keyProvider, keyBaseUrl, cleanKey);
       const nextKeys: AiKeyRecord[] = editingKeyRecord
         ? registry.ai_keys.map((k) =>
             k.id === editingKeyRecord.id
@@ -714,7 +717,7 @@ export const AdminSystemApiTab: React.FC<AdminSystemApiTabProps> = ({ onToast })
                   ...k,
                   provider: resolved.provider,
                   baseUrl: resolved.baseUrl,
-                  apiKey: keySecretInput.trim(),
+                  apiKey: cleanKey,
                   status: 'active',
                   limitHitDate: '',
                 }
@@ -726,7 +729,7 @@ export const AdminSystemApiTab: React.FC<AdminSystemApiTabProps> = ({ onToast })
               id: `ai_${now.toString(36)}_${Math.floor(Math.random() * 1000)}`,
               provider: resolved.provider,
               baseUrl: resolved.baseUrl,
-              apiKey: keySecretInput.trim(),
+              apiKey: cleanKey,
               status: 'active',
               limitHitDate: '',
               createdAt: now,
