@@ -3531,7 +3531,7 @@ export const dataService = {
 
   /**
    * Dedicated Lightweight Interactive Diagram Blueprint Generator (Stage 3C):
-   * Calls `/api/ai/stage3-diagrams` to produce 1-2 crisp 7-archetype JSON blueprints.
+   * Calls direct browser AI router (`routeStage3Diagrams`) to produce 1-2 crisp 7-archetype JSON blueprints.
    */
   async runAiStage3Diagrams(params: {
     extractedText?: string;

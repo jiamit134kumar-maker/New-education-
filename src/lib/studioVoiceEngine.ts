@@ -5,7 +5,8 @@ import type {
   StudioVoiceId,
 } from '../types';
 import { uploadAudioToCloudinary } from './cloudinary';
-import { getAdminAuthHeaders, getStatelessAiKeysPayload } from './aiRouter';
+import { resolveActiveClientAiCandidates } from './aiRouter';
+import { callDirectGeminiTts } from './directAiClient';
 import { offlineDb } from './offlineDb';
 import {
   getStudioVoiceMeta,
@@ -21,7 +22,7 @@ import {
 /**
  * Admin-Once Gemini HD Studio Audio Engine
  * - During Admin Upload or Notes Analyzer Re-Generate, generates crisp Hindi documentary
- *   audio ONCE per diagram step via `/api/gemini/tts` using the Subject's mapped Studio Voice.
+ *   audio ONCE per diagram step directly via Gemini Studio TTS HTTPS API using the Subject's mapped Studio Voice.
  * - Compresses audio client-side to lightweight Mono (~120–180 KB total across all steps)
  *   and uploads ONCE to Cloudinary so 500+ students make ZERO Gemini TTS API calls.
  * - Caches blobs in IndexedDB `diagram_audio_cache` for instant 0ms offline playback
@@ -68,16 +69,6 @@ export function buildDocumentaryStepSpokenText(
     return `${cleaned} तो देखा दोस्तों, यह कितना आसान था!`;
   }
   return cleaned;
-}
-
-function base64ToUint8Array(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const len = binary.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
 }
 
 function encodeMonoWav16Bit(samples: Float32Array, sampleRate: number): Blob {
@@ -177,44 +168,23 @@ async function compressStudioAudioBlob(rawBytes: Uint8Array, rawMime: string): P
 }
 
 /**
- * Calls server `/api/gemini/tts` for one step and returns a compressed ready-to-upload audio Blob.
+ * Calls Google Gemini Studio TTS directly from the browser using active Admin Gemini key(s),
+ * wraps raw PCM to WAV in-browser, and returns a compressed ready-to-upload audio Blob.
  */
-async function synthesizeStepViaServer(
+async function synthesizeStepDirect(
   text: string,
   voiceId: StudioVoiceId
 ): Promise<Blob | null> {
   if (!text.trim()) return null;
   try {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 30_000);
-    let resp: Response;
-    const headers = await getAdminAuthHeaders();
-    const aiKeys = getStatelessAiKeysPayload();
-    try {
-      resp = await fetch('/api/gemini/tts', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          text: text.trim().slice(0, 880),
-          voiceName: voiceId,
-          ...(aiKeys.length > 0 ? { aiKeys } : {}),
-        }),
-        signal: controller.signal,
-      });
-    } finally {
-      window.clearTimeout(timer);
-    }
-
-    if (!resp.ok) return null;
-    const data = (await resp.json().catch(() => null)) as {
-      ok?: boolean;
-      audioBase64?: string;
-      mimeType?: string;
-    } | null;
-
-    if (!data?.ok || !data.audioBase64) return null;
-    const bytes = base64ToUint8Array(data.audioBase64);
-    return await compressStudioAudioBlob(bytes, data.mimeType || 'audio/wav');
+    const candidates = await resolveActiveClientAiCandidates({ preferredKeyIndex: 0 });
+    const ttsRes = await callDirectGeminiTts({
+      text: text.trim().slice(0, 880),
+      voiceName: voiceId,
+      candidates,
+    });
+    if (!ttsRes?.bytes?.length) return null;
+    return await compressStudioAudioBlob(ttsRes.bytes, ttsRes.mimeType || 'audio/wav');
   } catch {
     return null;
   }
@@ -295,7 +265,7 @@ export async function generateDiagramStudioAudioForNote(
         continue;
       }
 
-      const audioBlob = await synthesizeStepViaServer(scripts[i], voiceId);
+      const audioBlob = await synthesizeStepDirect(scripts[i], voiceId);
       if (!audioBlob) {
         consecutiveFailures += 1;
         stepAudioUrls.push('');
@@ -430,7 +400,7 @@ export async function testStudioVoiceSample(
   stopStudioVoiceTestSample();
   const meta = getStudioVoiceMeta(voiceId);
 
-  const blob = await synthesizeStepViaServer(meta.sampleHindiText, meta.id);
+  const blob = await synthesizeStepDirect(meta.sampleHindiText, meta.id);
   if (blob) {
     const objUrl = URL.createObjectURL(blob);
     const audio = new Audio(objUrl);

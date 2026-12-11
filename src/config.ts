@@ -30,8 +30,8 @@ export const ADMIN_EMAIL =
   import.meta.env.VITE_ADMIN_EMAIL || 'jiamit134kumar@gmail.com';
 
 /**
- * Gemini Vision verification runs server-side via /api/verify-answer using
- * process.env.GEMINI_API_KEY so secrets are never exposed in client bundles.
+ * AI Vision & notes run directly over HTTPS from the browser using configured
+ * Admin keys (Firestore-locked) or Student BYOK keys (IndexedDB), never bundled here.
  */
 export const GEMINI_API_KEY = '';
 

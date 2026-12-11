@@ -1,7 +1,7 @@
 /**
  * Shared Flat Section-Tag AI Notes Prompt Builder (Zero Nested JSON, KaTeX Math,
  * 360-degree 3D Math Solids, and Step-Synced Animated Labeled Hindi 2D SVGs).
- * Used by both server.ts (/api/ai/stage2-notes & /api/generate-notes) and regeneration flows.
+ * Used by direct browser AI routers (aiRouter.ts) and regeneration flows.
  */
 
 export function buildNotesLanguageMatrixPrompt(subjectName: string): string {

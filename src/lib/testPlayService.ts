@@ -724,7 +724,7 @@ export const testPlayService = {
    * Long-Press Word Meaning Dictionary (Hindi <-> English):
    * 1. Checks IndexedDB word_dictionary (<5ms, 0 API calls)
    * 2. Checks built-in offline glossary for instant 0ms response
-   * 3. Calls /api/ai/word-meaning when online and caches result permanently (500-word LRU)
+   * 3. Calls direct browser AI (routeLookupWordMeaning) when online and caches permanently (500-word LRU)
    */
   async lookupWordMeaning(
     rawWord: string,

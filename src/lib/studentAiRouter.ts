@@ -4,7 +4,15 @@ import type { AiProviderType, StudentApiKeyRecord } from '../types';
 import { realtimeDb } from './firebase';
 import { getActiveWriteFirebase } from './firebaseManager';
 import { offlineDb } from './offlineDb';
-import { detectEffectiveProvider, safeParseAiJson } from './aiRouter';
+import {
+  detectEffectiveProvider,
+  runDirectTestBatchWithKeys,
+  runDirectTestStageWithKeys,
+} from './aiRouter';
+import {
+  pingDirectAiKey,
+  type DirectAiKeyCandidate,
+} from './directAiClient';
 
 export const MAX_DAILY_TESTS_PER_STUDENT = 3;
 
@@ -33,6 +41,9 @@ export function formatCleanStudentAiError(err: unknown, httpStatus?: number): st
   const raw = (err instanceof Error ? err.message : String(err || '')).trim();
   const lower = raw.toLowerCase();
 
+  if (lower.includes('google cloud/vertex key') || lower.includes('aizasy')) {
+    return raw.slice(0, 140);
+  }
   if (
     httpStatus === 503 ||
     lower.includes('503') ||
@@ -68,19 +79,18 @@ export function formatCleanStudentAiError(err: unknown, httpStatus?: number): st
     return 'Network disconnected — Tap Resume when back online';
   }
 
-  // Strip any accidental JSON braces/payloads completely
   if (raw.startsWith('{') || raw.includes('"error"') || raw.includes('"code"')) {
     return 'AI server busy — Tap Resume to continue';
   }
 
   return (raw || 'Something went wrong — Tap Resume to continue')
     .replace(/\s+/g, ' ')
-    .slice(0, 120);
+    .slice(0, 140);
 }
 
 /**
- * Sends a tiny 1-token real API ping via `/api/student/ai-test`
- * (supports Gemini, OpenRouter, and Other HTTPS OpenAI-compatible URLs).
+ * Sends a tiny 1-token real API ping directly from the browser over HTTPS
+ * (supports Gemini, Groq, OpenRouter, and Other HTTPS OpenAI-compatible URLs).
  */
 export async function testStudentApiKey(
   provider: AiProviderType,
@@ -97,52 +107,16 @@ export async function testStudentApiKey(
     return { ok: false, message: '✗ Enter Provider Base URL first' };
   }
 
-  // Seamless Demo Mode test key support when user tries `demo...` in Demo Mode
   if (IS_DEMO_MODE && cleanKey.toLowerCase().startsWith('demo')) {
     await new Promise((r) => window.setTimeout(r, 700));
     return { ok: true, message: '✓ Connected! This API key is working' };
   }
 
-  try {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 16_000);
-    let resp: Response;
-    try {
-      resp = await fetch('/api/student/ai-test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          provider: resolved.provider,
-          baseUrl: resolved.baseUrl,
-          apiKey: cleanKey,
-        }),
-      });
-    } finally {
-      window.clearTimeout(timer);
-    }
-
-    const data = (await resp.json().catch(() => ({}))) as {
-      ok?: boolean;
-      message?: string;
-      error?: string;
-    };
-
-    if (resp.ok && data.ok) {
-      return { ok: true, message: '✓ Connected! This API key is working' };
-    }
-
-    const errMsg = data.error || data.message || '';
-    if (errMsg && !errMsg.startsWith('{') && !errMsg.includes('"code"')) {
-      return { ok: false, message: `✗ ${errMsg.slice(0, 90)}` };
-    }
-    return { ok: false, message: '✗ Invalid API key or URL' };
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      return { ok: false, message: '✗ Connection timed out while testing key' };
-    }
-    return { ok: false, message: '✗ Invalid API key or URL' };
+  const ping = await pingDirectAiKey(resolved.provider, resolved.baseUrl, cleanKey);
+  if (ping.ok) {
+    return { ok: true, message: '✓ Connected! This API key is working' };
   }
+  return { ok: false, message: `✗ ${ping.message}` };
 }
 
 /**
@@ -216,110 +190,41 @@ export async function getOrderedStudentApiKeys(): Promise<{
   return { allKeys, healthyKeys };
 }
 
-function serializeKeysForServer(
-  keys: StudentApiKeyRecord[],
-  preferredKeyIndex = 0
-): Array<{ id: string; provider: AiProviderType; baseUrl: string; apiKey: string }> {
-  if (keys.length === 0) return [];
-  const start = Math.max(0, Math.floor(preferredKeyIndex)) % keys.length;
-  const rotated = [...keys.slice(start), ...keys.slice(0, start)];
-  return rotated.map((k) => {
-    const resolved = detectEffectiveProvider(k.provider, k.baseUrl || '', k.apiKey || '');
-    return {
-      id: k.id,
-      provider: resolved.provider,
-      baseUrl: resolved.baseUrl,
-      apiKey: k.apiKey,
-    };
-  });
+function toStudentDirectCandidates(keys: StudentApiKeyRecord[]): DirectAiKeyCandidate[] {
+  return keys
+    .filter((k) => Boolean(k.apiKey?.trim()))
+    .map((k, idx) => {
+      const resolved = detectEffectiveProvider(k.provider, k.baseUrl || '', k.apiKey || '');
+      return {
+        id: k.id,
+        provider: resolved.provider,
+        baseUrl: resolved.baseUrl,
+        apiKey: k.apiKey.trim(),
+        status: 'active' as const,
+        limitHitDate: '',
+        displayLabel: `Key ${idx + 1}`,
+      };
+    });
 }
 
-async function postStudentAi<
-  TResponse extends {
-    demoFallback?: boolean;
-    error?: string;
-    _meta?: { usedKeyId?: string; limitHitKeyIds?: string[]; usedFallbackModel?: string };
-  },
->(
-  endpoint: string,
-  payload: Record<string, unknown>,
-  keys: StudentApiKeyRecord[],
-  preferredKeyIndex: number,
-  signal?: AbortSignal
-): Promise<{ ok: boolean; status: number; data: TResponse }> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    throw new Error('Network disconnected — Tap Resume when back online');
-  }
-
-  // If student saved a Demo Mode test key (`demo...`) while in Demo Mode, return clean demoFallback
-  if (
-    IS_DEMO_MODE &&
-    keys.length > 0 &&
-    keys.every((k) => k.apiKey.trim().toLowerCase().startsWith('demo'))
-  ) {
-    return {
-      ok: true,
-      status: 200,
-      data: { demoFallback: true } as TResponse,
-    };
-  }
-
-  const controller = new AbortController();
-  const onExternalAbort = () => controller.abort();
-  if (signal) {
-    if (signal.aborted) throw new Error('CANCELLED');
-    signal.addEventListener('abort', onExternalAbort, { once: true });
-  }
-
-  const timeoutId = window.setTimeout(() => controller.abort(), 300_000);
-
-  let response: Response;
-  try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        ...payload,
-        requireStudentKeys: true,
-        studentKeys: serializeKeysForServer(keys, preferredKeyIndex),
-      }),
-    });
-  } catch (err) {
-    if (signal?.aborted) throw new Error('CANCELLED');
-    throw new Error(formatCleanStudentAiError(err));
-  } finally {
-    window.clearTimeout(timeoutId);
-    signal?.removeEventListener('abort', onExternalAbort);
-  }
-
-  let data: TResponse = {} as TResponse;
-  try {
-    const rawText = await response.text();
-    if (rawText.trim()) {
-      data = safeParseAiJson<TResponse>(rawText);
-    }
-  } catch {
-    data = { error: formatCleanStudentAiError(`HTTP ${response.status}`, response.status) } as TResponse;
-  }
-
-  // Mark any rate-limited (429) student keys as 'cooldown' in local IndexedDB
-  if (Array.isArray(data._meta?.limitHitKeyIds) && data._meta!.limitHitKeyIds.length > 0) {
+async function applyStudentKeyMetaUpdates(
+  ok: boolean,
+  meta?: { usedKeyId?: string; limitHitKeyIds?: string[] }
+): Promise<void> {
+  if (Array.isArray(meta?.limitHitKeyIds) && meta.limitHitKeyIds.length > 0) {
     await Promise.all(
-      data._meta!.limitHitKeyIds.map((id) => offlineDb.markStudentApiKeyCooldown(id))
+      meta.limitHitKeyIds.map((id) => offlineDb.markStudentApiKeyCooldown(id))
     );
   }
-  if (response.ok && data._meta?.usedKeyId) {
-    void offlineDb.markStudentApiKeyReady(data._meta.usedKeyId);
+  if (ok && meta?.usedKeyId) {
+    void offlineDb.markStudentApiKeyReady(meta.usedKeyId);
   }
-
-  return { ok: response.ok, status: response.status, data };
 }
 
 /**
  * Student BYOK Stage Runner for Create Test ("Check Resources"):
  * Strictly uses ONLY the logged-in student's OWN keys from IndexedDB `student_api_keys`
- * (NEVER drains Admin keys!).
+ * directly over browser HTTPS (NEVER drains Admin keys!).
  */
 export async function studentRouteGenerateTestStage(params: {
   stage: 'analyze' | 'research' | 'questions';
@@ -344,52 +249,33 @@ export async function studentRouteGenerateTestStage(params: {
   }
 
   const keysToTry = healthyKeys.length > 0 ? healthyKeys : allKeys;
-  const defaultIdx = params.stage === 'analyze' ? 0 : params.stage === 'research' ? 1 : 2;
+  if (
+    IS_DEMO_MODE &&
+    keysToTry.length > 0 &&
+    keysToTry.every((k) => k.apiKey.trim().toLowerCase().startsWith('demo'))
+  ) {
+    return {
+      ok: true,
+      status: 200,
+      data: { demoFallback: true as const },
+    };
+  }
 
-  return postStudentAi<{
-    demoFallback?: boolean;
-    error?: string;
-    isValid?: boolean;
-    cleanedTopic?: string;
-    keyPoints?: string[];
-    extractedSummary?: string;
-    sourceContextSummary?: string;
-    coreConcepts?: string[];
-    questions?: Array<{
-      questionText?: string;
-      options?: string[];
-      correctIndex?: number;
-      difficulty?: string;
-      explanation?: string;
-    }>;
-    _meta?: { usedKeyId?: string; limitHitKeyIds?: string[]; usedFallbackModel?: string };
-  }>(
-    '/api/ai/generate-test-questions',
-    {
-      stage: params.stage,
-      title: params.title,
-      subject: params.subject,
-      className: params.className,
-      description: params.description,
-      lesson: params.lesson || '',
-      fromClassBook: Boolean(params.fromClassBook),
-      totalQuestions: params.totalQuestions,
-      sourceTexts: params.sourceTexts || [],
-      sourceUrls: params.sourceUrls || [],
-      images: params.images || [],
-      weakTopics: params.weakTopics || [],
-      contextSummary: params.contextSummary || '',
-    },
-    keysToTry,
-    params.preferredKeyIndex ?? defaultIdx,
-    params.signal
+  const defaultIdx = params.stage === 'analyze' ? 0 : params.stage === 'research' ? 1 : 2;
+  const result = await runDirectTestStageWithKeys(
+    { ...params, preferredKeyIndex: params.preferredKeyIndex ?? defaultIdx },
+    toStudentDirectCandidates(keysToTry),
+    true
   );
+
+  await applyStudentKeyMetaUpdates(result.ok, result.data._meta);
+  return result;
 }
 
 /**
  * Student BYOK Rolling Adaptive Batch Generator for Test Play:
  * Strictly uses ONLY the student's OWN keys from IndexedDB `student_api_keys`
- * (NEVER drains Admin keys!).
+ * directly over browser HTTPS (NEVER drains Admin keys!).
  */
 export async function studentRouteGenerateTestBatch(params: {
   title: string;
@@ -404,35 +290,30 @@ export async function studentRouteGenerateTestBatch(params: {
 }) {
   const { allKeys, healthyKeys } = await getOrderedStudentApiKeys();
   if (allKeys.length === 0) {
-    throw new Error('Add your free API key in Profile → Setting → API Setup to generate more questions');
+    throw new Error(
+      'Add your free API key in Profile → Setting → API Setup to generate more questions'
+    );
   }
 
   const keysToTry = healthyKeys.length > 0 ? healthyKeys : allKeys;
+  if (
+    IS_DEMO_MODE &&
+    keysToTry.length > 0 &&
+    keysToTry.every((k) => k.apiKey.trim().toLowerCase().startsWith('demo'))
+  ) {
+    return {
+      ok: true,
+      status: 200,
+      data: { demoFallback: true as const },
+    };
+  }
 
-  return postStudentAi<{
-    demoFallback?: boolean;
-    error?: string;
-    questions?: Array<{
-      questionText?: string;
-      options?: string[];
-      correctIndex?: number;
-      difficulty?: string;
-      explanation?: string;
-    }>;
-    _meta?: { usedKeyId?: string; limitHitKeyIds?: string[]; usedFallbackModel?: string };
-  }>(
-    '/api/ai/generate-test-batch',
-    {
-      title: params.title,
-      subject: params.subject,
-      className: params.className,
-      sourceContextSummary: params.sourceContextSummary,
-      existingStems: params.existingStems,
-      targetDifficulty: params.targetDifficulty,
-      count: params.count,
-    },
-    keysToTry,
-    params.preferredKeyIndex ?? 0,
-    params.signal
+  const result = await runDirectTestBatchWithKeys(
+    { ...params, preferredKeyIndex: params.preferredKeyIndex ?? 0 },
+    toStudentDirectCandidates(keysToTry),
+    true
   );
+
+  await applyStudentKeyMetaUpdates(result.ok, result.data._meta);
+  return result;
 }
