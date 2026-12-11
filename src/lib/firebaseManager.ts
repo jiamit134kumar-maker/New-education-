@@ -300,6 +300,10 @@ function readLocalRegistry(): SystemRegistryDoc | null {
   return null;
 }
 
+export function getCachedSystemRegistrySync(): SystemRegistryDoc | null {
+  return cachedRegistry || readLocalRegistry();
+}
+
 function writeLocalRegistry(registry: SystemRegistryDoc): void {
   try {
     localStorage.setItem(SYSTEM_REGISTRY_LOCAL_KEY, JSON.stringify(registry));

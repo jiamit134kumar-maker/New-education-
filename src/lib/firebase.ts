@@ -1,11 +1,6 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
-import {
-  doc,
-  getDocFromServer,
-  getFirestore,
-  type Firestore,
-} from 'firebase/firestore';
+import { getFirestore, type Firestore } from 'firebase/firestore';
 import { getDatabase, type Database } from 'firebase/database';
 import { FIREBASE_CONFIG, IS_DEMO_MODE } from '../config';
 
@@ -53,22 +48,6 @@ if (!IS_DEMO_MODE) {
   }
   googleProviderInstance = new GoogleAuthProvider();
   googleProviderInstance.setCustomParameters({ prompt: 'select_account' });
-
-  // Validate connection to Firestore on startup
-  const testConnection = async () => {
-    if (!firestoreInstance) return;
-    try {
-      await getDocFromServer(doc(firestoreInstance, 'test', 'connection'));
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message.includes('the client is offline')
-      ) {
-        console.error('Please check your Firebase configuration.');
-      }
-    }
-  };
-  void testConnection();
 }
 
 export function handleFirestoreError(

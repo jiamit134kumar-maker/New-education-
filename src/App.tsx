@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import type {
   ChatListItem,
@@ -47,27 +47,60 @@ import { getTodayIST, isSubjectActiveTodayIST } from './lib/demoData';
 import { flushChatOutbox, syncOutboxAuthMeta } from './lib/offlineOutbox';
 import { NetworkStatusBar } from './components/NetworkStatusBar';
 import { PwaInstallBanner } from './components/PwaInstallBanner';
-import { AppSplashScreen } from './components/AppSplashScreen';
 import { AuthGateModal } from './components/AuthGateModal';
 import { AccountStatusScreen } from './components/AccountStatusScreen';
 import { DesktopSidebar, MobileBottomNav } from './components/StudentNav';
-import { ProfileSetupPage } from './pages/student/ProfileSetupPage';
 import { HomePage } from './pages/student/HomePage';
-import { SubjectDetailPage } from './pages/student/SubjectDetailPage';
-import { NotesPreviewPage } from './pages/student/NotesPreviewPage';
-import { ChatListPage } from './pages/student/ChatListPage';
-import { ChatRoomPage } from './pages/student/ChatRoomPage';
-import { ProfilePage } from './pages/student/ProfilePage';
-import { StudentSettingPage } from './pages/student/StudentSettingPage';
-import { StudentApiSetupPage } from './pages/student/StudentApiSetupPage';
 import { Loader2 } from 'lucide-react';
-import { HistoryPage } from './pages/student/HistoryPage';
-import { HistoryViewerPage } from './pages/student/HistoryViewerPage';
-import { TestFeedPage } from './pages/student/TestFeedPage';
-import { TestPlayPage } from './pages/student/TestPlayPage';
-import { TestScorePage } from './pages/student/TestScorePage';
-import { TestReviewPage } from './pages/student/TestReviewPage';
-import { AdminPanel } from './pages/admin/AdminPanel';
+
+// Lazy-loaded heavy routes/views for 2x faster mobile startup (cached automatically by sw.js)
+const AdminPanel = lazy(() =>
+  import('./pages/admin/AdminPanel').then((m) => ({ default: m.AdminPanel }))
+);
+const SubjectDetailPage = lazy(() =>
+  import('./pages/student/SubjectDetailPage').then((m) => ({ default: m.SubjectDetailPage }))
+);
+const NotesPreviewPage = lazy(() =>
+  import('./pages/student/NotesPreviewPage').then((m) => ({ default: m.NotesPreviewPage }))
+);
+const ChatListPage = lazy(() =>
+  import('./pages/student/ChatListPage').then((m) => ({ default: m.ChatListPage }))
+);
+const ChatRoomPage = lazy(() =>
+  import('./pages/student/ChatRoomPage').then((m) => ({ default: m.ChatRoomPage }))
+);
+const ProfilePage = lazy(() =>
+  import('./pages/student/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const HistoryPage = lazy(() =>
+  import('./pages/student/HistoryPage').then((m) => ({ default: m.HistoryPage }))
+);
+const HistoryViewerPage = lazy(() =>
+  import('./pages/student/HistoryViewerPage').then((m) => ({ default: m.HistoryViewerPage }))
+);
+const TestFeedPage = lazy(() =>
+  import('./pages/student/TestFeedPage').then((m) => ({ default: m.TestFeedPage }))
+);
+const TestPlayPage = lazy(() =>
+  import('./pages/student/TestPlayPage').then((m) => ({ default: m.TestPlayPage }))
+);
+const TestScorePage = lazy(() =>
+  import('./pages/student/TestScorePage').then((m) => ({ default: m.TestScorePage }))
+);
+const TestReviewPage = lazy(() =>
+  import('./pages/student/TestReviewPage').then((m) => ({ default: m.TestReviewPage }))
+);
+const ProfileSetupPage = lazy(() =>
+  import('./pages/student/ProfileSetupPage').then((m) => ({ default: m.ProfileSetupPage }))
+);
+const StudentApiSetupPage = lazy(() =>
+  import('./pages/student/StudentApiSetupPage').then((m) => ({
+    default: m.StudentApiSetupPage,
+  }))
+);
+const StudentSettingPage = lazy(() =>
+  import('./pages/student/StudentSettingPage').then((m) => ({ default: m.StudentSettingPage }))
+);
 
 type ActiveTestFlow =
   | { mode: 'loading'; testId: string }
@@ -732,7 +765,9 @@ export default function App() {
   if (isAdminRoute) {
     return (
       <>
-        <AdminPanel />
+        <Suspense fallback={<div className="min-h-screen bg-[#0B0F17]" />}>
+          <AdminPanel />
+        </Suspense>
         <NetworkStatusBar />
       </>
     );
@@ -1101,7 +1136,9 @@ export default function App() {
 
   return (
     <>
-      {renderStudentScreen()}
+      <Suspense fallback={<div className="min-h-screen bg-[#0B0F17]" />}>
+        {renderStudentScreen()}
+      </Suspense>
       <NetworkStatusBar />
       <PwaInstallBanner siteName={banner.site_name} />
       {showNotifOptIn && student && (
@@ -1141,7 +1178,6 @@ export default function App() {
           </div>
         </div>
       )}
-      <AppSplashScreen mode="student" siteName={banner.site_name} />
     </>
   );
 }

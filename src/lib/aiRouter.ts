@@ -2,9 +2,14 @@ import { get, ref, runTransaction } from 'firebase/database';
 import { HAS_RTDB, IS_DEMO_MODE } from '../config';
 import type { AiDailyUsageStats, AiKeyRecord, AiProviderType } from '../types';
 import { firebaseAuth, realtimeDb } from './firebase';
-import { getActiveWriteFirebase, loadSystemRegistry, saveSystemRegistry } from './firebaseManager';
+import {
+  getActiveWriteFirebase,
+  getCachedSystemRegistrySync,
+  loadSystemRegistry,
+  saveSystemRegistry,
+} from './firebaseManager';
 
-async function getAdminAuthHeaders(): Promise<Record<string, string>> {
+export async function getAdminAuthHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   try {
     const token = await firebaseAuth?.currentUser?.getIdToken();
@@ -15,6 +20,42 @@ async function getAdminAuthHeaders(): Promise<Record<string, string>> {
     // ignore in Demo Mode
   }
   return headers;
+}
+
+let cachedSyncedAiKeys: AiKeyRecord[] = [];
+
+export interface StatelessAiKeyPayload {
+  id: string;
+  provider: AiProviderType;
+  baseUrl: string;
+  apiKey: string;
+  status: 'active' | 'limit_hit';
+  limitHitDate: string;
+}
+
+/**
+ * Returns active configured AI keys from in-memory/local cache (0 Firestore reads)
+ * so stateless Vercel Serverless functions work reliably on cold starts.
+ */
+export function getStatelessAiKeysPayload(): StatelessAiKeyPayload[] {
+  const sourceKeys =
+    cachedSyncedAiKeys.length > 0
+      ? cachedSyncedAiKeys
+      : getCachedSystemRegistrySync()?.ai_keys || [];
+  return sourceKeys
+    .filter((k) => Boolean(k?.apiKey?.trim()))
+    .slice(0, 20)
+    .map((k) => {
+      const resolved = detectEffectiveProvider(k.provider, k.baseUrl || '', k.apiKey || '');
+      return {
+        id: k.id,
+        provider: resolved.provider,
+        baseUrl: resolved.baseUrl,
+        apiKey: k.apiKey.trim(),
+        status: k.status === 'limit_hit' ? 'limit_hit' : 'active',
+        limitHitDate: k.limitHitDate || '',
+      };
+    });
 }
 
 const AI_DAILY_LOCAL_KEY = 'sankalp_ai_daily_v1';
@@ -139,6 +180,7 @@ export async function testAiKey(
  * Key 1 -> Key 2 -> Key 3 without ever exposing secret keys to students.
  */
 export async function syncAiKeysToServer(keys: AiKeyRecord[]): Promise<void> {
+  cachedSyncedAiKeys = Array.isArray(keys) ? [...keys] : [];
   try {
     const headers = await getAdminAuthHeaders();
     await fetch('/api/system/sync-ai-keys', {
@@ -577,11 +619,17 @@ async function postAiStage<
 
   let response: Response;
   try {
+    const headers = await getAdminAuthHeaders();
+    const aiKeys = getStatelessAiKeysPayload();
+    const requestPayload =
+      aiKeys.length > 0 && !('aiKeys' in payload)
+        ? { ...payload, aiKeys }
+        : payload;
     response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       signal: controller.signal,
-      body: JSON.stringify(payload),
+      body: JSON.stringify(requestPayload),
     });
   } catch (err) {
     if (timedOut) {
@@ -952,10 +1000,15 @@ export async function routeVerifyAnswer(params: {
     _meta?: RouterMetaResponse;
   };
 }> {
+  const headers = await getAdminAuthHeaders();
+  const aiKeys = getStatelessAiKeysPayload();
   const response = await fetch('/api/verify-answer', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
+    headers,
+    body: JSON.stringify({
+      ...params,
+      ...(aiKeys.length > 0 ? { aiKeys } : {}),
+    }),
   });
 
   const data = (await response.json().catch(() => ({}))) as {

@@ -5,6 +5,7 @@ import type {
   StudioVoiceId,
 } from '../types';
 import { uploadAudioToCloudinary } from './cloudinary';
+import { getAdminAuthHeaders, getStatelessAiKeysPayload } from './aiRouter';
 import { offlineDb } from './offlineDb';
 import {
   getStudioVoiceMeta,
@@ -187,11 +188,17 @@ async function synthesizeStepViaServer(
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 30_000);
     let resp: Response;
+    const headers = await getAdminAuthHeaders();
+    const aiKeys = getStatelessAiKeysPayload();
     try {
       resp = await fetch('/api/gemini/tts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text.trim().slice(0, 880), voiceName: voiceId }),
+        headers,
+        body: JSON.stringify({
+          text: text.trim().slice(0, 880),
+          voiceName: voiceId,
+          ...(aiKeys.length > 0 ? { aiKeys } : {}),
+        }),
         signal: controller.signal,
       });
     } finally {

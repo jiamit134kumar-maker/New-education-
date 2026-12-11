@@ -20,7 +20,6 @@ import { instantCache } from '../../lib/instantCache';
 import { markAdminInstallReloadHandled, syncDynamicManifest } from '../../lib/pwaManager';
 import { flushChatOutbox, syncOutboxAuthMeta } from '../../lib/offlineOutbox';
 import { InstallAppModal } from '../../components/InstallAppModal';
-import { AppSplashScreen } from '../../components/AppSplashScreen';
 
 interface AdminAuthenticatedShellProps {
   session: AdminUserSession;
@@ -319,20 +318,17 @@ export const AdminPanel: React.FC = () => {
 
   if (page === 'login' || !session) {
     return (
-      <>
-        <AdminLoginPage
-          onSuccess={(authSession) => {
-            setSession(authSession);
-            instantCache.setAdminSession(authSession);
-            const initialPage: Exclude<AdminPage, 'login'> =
-              authSession.role === 'master_admin'
-                ? 'dashboard'
-                : authSession.allowedTools[0] || 'upload';
-            setPage(initialPage);
-          }}
-        />
-        <AppSplashScreen mode="admin" siteName={bootAdminSiteName} />
-      </>
+      <AdminLoginPage
+        onSuccess={(authSession) => {
+          setSession(authSession);
+          instantCache.setAdminSession(authSession);
+          const initialPage: Exclude<AdminPage, 'login'> =
+            authSession.role === 'master_admin'
+              ? 'dashboard'
+              : authSession.allowedTools[0] || 'upload';
+          setPage(initialPage);
+        }}
+      />
     );
   }
 
@@ -357,7 +353,6 @@ export const AdminPanel: React.FC = () => {
           });
         }}
       />
-      <AppSplashScreen mode="admin" siteName={bootAdminSiteName} />
     </AdminUploadQueueProvider>
   );
 };

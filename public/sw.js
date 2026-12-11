@@ -265,7 +265,7 @@ self.addEventListener('fetch', (event) => {
       caches.open(AVATAR_CACHE).then(async (cache) => {
         const cached = await cache.match(request.url);
         if (cached) return cached;
-        return fetch(request);
+        return fetch(request).catch(() => new Response('', { status: 404 }));
       })
     );
     return;

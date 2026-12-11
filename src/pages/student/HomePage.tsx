@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { LiveBanner, PromoBanner, StudentProfile, SubjectItem } from '../../types';
 import { SubjectIcon } from '../../components/Icons';
@@ -40,7 +40,41 @@ export const HomePage: React.FC<HomePageProps> = ({
   onSelectSubject,
   onRefreshHome,
 }) => {
-  const totalSlides = 1 + promoBanners.length;
+  const [failedBannerIds, setFailedBannerIds] = useState<Set<string>>(() => new Set());
+  const markBannerFailed = useCallback((id: string) => {
+    setFailedBannerIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setFailedBannerIds((prev) => (prev.size > 0 ? new Set() : prev));
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, []);
+
+  const validPromoBanners = useMemo(
+    () =>
+      promoBanners.filter((pb) => {
+        if (!pb?.id || failedBannerIds.has(pb.id)) return false;
+        const url = typeof pb.image_url === 'string' ? pb.image_url.trim() : '';
+        return (
+          url.length > 0 &&
+          (url.startsWith('https://') ||
+            url.startsWith('http://') ||
+            url.startsWith('data:image/') ||
+            url.startsWith('/'))
+        );
+      }),
+    [promoBanners, failedBannerIds]
+  );
+
+  const totalSlides = 1 + validPromoBanners.length;
   const [activeSlide, setActiveSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [todayIST, setTodayIST] = useState<string>(() => getTodayIST());
@@ -209,13 +243,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </div>
 
                   {/* Slides 2+: Promo Image Banners (16:9 + object-top prevents awkward cropping) */}
-                  {promoBanners.map((pb) => {
+                  {validPromoBanners.map((pb) => {
                     const safeHref = getSafeExternalUrl(pb.link_url);
                     const imgEl = (
                       <div className="w-full aspect-[16/9] rounded-2xl overflow-hidden border border-[#E5E7EB] dark:border-[#27272A] bg-[#F8F9FA] dark:bg-[#181818]">
                         <img
                           src={pb.image_url}
                           alt="Coaching announcement banner"
+                          loading="lazy"
+                          decoding="async"
+                          onError={() => markBannerFailed(pb.id)}
                           className="w-full h-full object-cover object-top"
                         />
                       </div>

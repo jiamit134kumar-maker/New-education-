@@ -125,7 +125,7 @@ import {
   routeVerifyAnswer,
   type RouterMetaResponse,
 } from './aiRouter';
-import { normalizeNoteBlocks } from '../components/NoteBlockRenderer';
+import { sanitizeBlockList } from './noteParser';
 import { evictCachedMediaByUrl } from './garbageCollector';
 import {
   estimatePayloadBytes,
@@ -2688,7 +2688,7 @@ export const dataService = {
         .replace(/[*#_`~]/g, '')
         .trim();
 
-    const sanitizeBlocks = (rawBlocks: unknown[]): NoteBlock[] => normalizeNoteBlocks(rawBlocks);
+    const sanitizeBlocks = (rawBlocks: unknown[]): NoteBlock[] => sanitizeBlockList(rawBlocks);
 
     const buildDemoResult = async (): Promise<{
       isValidStudyContent: boolean;

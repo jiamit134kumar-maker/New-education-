@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import type { NoteBlock, NoteInlineSegment } from '../types';
 import { MathText } from './MathText';
 import { SHAPE_3D_META, Shape3DCanvas } from './Shape3DCanvas';
-import {
-  InteractiveDiagramModal,
-  type InteractiveDiagramPayload,
-} from './InteractiveDiagramModal';
+import type { InteractiveDiagramPayload } from './InteractiveDiagramModal';
+
+const InteractiveDiagramModal = lazy(() =>
+  import('./InteractiveDiagramModal').then((m) => ({ default: m.InteractiveDiagramModal }))
+);
 import {
   parseBoldSegmentsPreserveMath,
   parseDefensiveNotePayload,
@@ -783,10 +784,12 @@ export const NoteBlocksView: React.FC<{
 
       {/* Full-Screen Interactive 2D/3D Player Modal (mounts fresh per open for instant 0ms Step 1 gesture audio handoff) */}
       {activeDiagram && (
-        <InteractiveDiagramModal
-          diagram={activeDiagram}
-          onClose={() => setActiveDiagram(null)}
-        />
+        <Suspense fallback={<div className="fixed inset-0 z-[100] bg-[#0B0F17]" />}>
+          <InteractiveDiagramModal
+            diagram={activeDiagram}
+            onClose={() => setActiveDiagram(null)}
+          />
+        </Suspense>
       )}
     </>
   );

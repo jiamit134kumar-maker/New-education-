@@ -29,14 +29,22 @@ const MASTER_ADMIN_EMAIL = (
 
 let FIREBASE_WEB_API_KEY = process.env.VITE_FIREBASE_API_KEY || '';
 if (!FIREBASE_WEB_API_KEY) {
-  try {
-    const rawCfg = fs.readFileSync(path.join(__dirname, 'firebase-applet-config.json'), 'utf8');
-    const parsedCfg = JSON.parse(rawCfg) as { apiKey?: string };
-    if (parsedCfg.apiKey && !parsedCfg.apiKey.startsWith('YOUR_')) {
-      FIREBASE_WEB_API_KEY = parsedCfg.apiKey;
+  const candidateConfigPaths = [
+    path.join(__dirname, 'firebase-applet-config.json'),
+    path.join(process.cwd(), 'firebase-applet-config.json'),
+  ];
+  for (const cfgPath of candidateConfigPaths) {
+    try {
+      if (!fs.existsSync(cfgPath)) continue;
+      const rawCfg = fs.readFileSync(cfgPath, 'utf8');
+      const parsedCfg = JSON.parse(rawCfg) as { apiKey?: string };
+      if (parsedCfg.apiKey && !parsedCfg.apiKey.startsWith('YOUR_')) {
+        FIREBASE_WEB_API_KEY = parsedCfg.apiKey;
+        break;
+      }
+    } catch {
+      // Try next fallback path or run in Demo Mode
     }
-  } catch {
-    // Demo mode without firebase-applet-config.json
   }
 }
 
@@ -300,6 +308,45 @@ function sanitizeEphemeralStudentKeys(rawKeys: unknown): ServerAiKeyEntry[] {
   return out;
 }
 
+function sanitizeRequestAiKeys(rawKeys: unknown): ServerAiKeyEntry[] {
+  if (!Array.isArray(rawKeys)) return [];
+  const out: ServerAiKeyEntry[] = [];
+  for (const raw of rawKeys.slice(0, 20)) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Record<string, unknown>;
+    const apiKey = typeof item.apiKey === 'string' ? item.apiKey.trim() : '';
+    const id =
+      typeof item.id === 'string' && item.id.trim()
+        ? item.id.trim().slice(0, 64)
+        : `req_${out.length}`;
+    const rawBaseUrl = typeof item.baseUrl === 'string' ? item.baseUrl.trim().slice(0, 512) : '';
+    if (!apiKey || apiKey.length < 6) continue;
+    const resolved = normalizeServerProvider(item.provider, rawBaseUrl, apiKey);
+    if (resolved.provider === 'other') {
+      const check = validateExternalAiBaseUrl(resolved.baseUrl);
+      if (!check.ok) continue;
+      out.push({
+        id,
+        provider: 'other',
+        baseUrl: check.url,
+        apiKey,
+        status: item.status === 'limit_hit' ? 'limit_hit' : 'active',
+        limitHitDate: typeof item.limitHitDate === 'string' ? item.limitHitDate : '',
+      });
+    } else {
+      out.push({
+        id,
+        provider: resolved.provider,
+        baseUrl: resolved.baseUrl,
+        apiKey,
+        status: item.status === 'limit_hit' ? 'limit_hit' : 'active',
+        limitHitDate: typeof item.limitHitDate === 'string' ? item.limitHitDate : '',
+      });
+    }
+  }
+  return out;
+}
+
 function isDailyQuotaExhaustedError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
   return (
@@ -521,14 +568,32 @@ function extractJsonObject(raw: string): Record<string, unknown> {
 
 function getOrderedCandidateKeys(
   preferredKeyIndex = 0,
-  options?: { preferVision?: boolean }
+  options?: { preferVision?: boolean; requestKeys?: unknown }
 ): ServerAiKeyEntry[] {
   const today = serverTodayYMD();
   const now = Date.now();
   const healthyUserKeys: ServerAiKeyEntry[] = [];
   const coolingUserKeys: ServerAiKeyEntry[] = [];
 
-  serverAiKeyPool.forEach((key, poolIdx) => {
+  // Stateless cold-start safety: prefer request-supplied keys first, then merge synced in-memory pool
+  const requestPool = sanitizeRequestAiKeys(options?.requestKeys);
+  const mergedPool: ServerAiKeyEntry[] = [];
+  const seenApiKeys = new Set<string>();
+
+  for (const key of requestPool) {
+    const trimmed = key.apiKey.trim();
+    if (!trimmed || seenApiKeys.has(trimmed)) continue;
+    seenApiKeys.add(trimmed);
+    mergedPool.push(key);
+  }
+  for (const key of serverAiKeyPool) {
+    const trimmed = key.apiKey.trim();
+    if (!trimmed || seenApiKeys.has(trimmed)) continue;
+    seenApiKeys.add(trimmed);
+    mergedPool.push(key);
+  }
+
+  mergedPool.forEach((key, poolIdx) => {
     // Reset stale limit_hit from previous calendar days
     if (key.status === 'limit_hit' && key.limitHitDate !== today) {
       key.status = 'active';
@@ -561,8 +626,8 @@ function getOrderedCandidateKeys(
 
   const candidates: ServerAiKeyEntry[] = [...orderedHealthy, ...rotateList(coolingUserKeys)];
 
-  const envGeminiKey = process.env.GEMINI_API_KEY;
-  if (envGeminiKey && envGeminiKey !== 'MY_GEMINI_API_KEY') {
+  const envGeminiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (envGeminiKey && envGeminiKey !== 'MY_GEMINI_API_KEY' && !seenApiKeys.has(envGeminiKey)) {
     candidates.push({
       id: '__env_gemini__',
       provider: 'gemini',
@@ -570,7 +635,7 @@ function getOrderedCandidateKeys(
       apiKey: envGeminiKey,
       status: 'active',
       limitHitDate: '',
-      displayLabel: serverAiKeyPool.length > 0 ? 'Backup Key' : 'Key 1',
+      displayLabel: mergedPool.length > 0 ? 'Backup Key' : 'Key 1',
     });
   }
 
@@ -1569,7 +1634,7 @@ app.post('/api/verify-answer', async (req, res) => {
         ? mimeType
         : 'image/jpeg';
 
-    const candidates = getOrderedCandidateKeys();
+    const candidates = getOrderedCandidateKeys(0, { requestKeys: req.body?.aiKeys });
     if (candidates.length === 0) {
       res.status(200).json({
         demoFallback: true,
@@ -1787,7 +1852,7 @@ app.post('/api/generate-notes', async (req, res) => {
     const safeExistingText =
       typeof existingNoteText === 'string' ? existingNoteText.trim().slice(0, 6000) : '';
 
-    const candidates = getOrderedCandidateKeys();
+    const candidates = getOrderedCandidateKeys(0, { requestKeys: req.body?.aiKeys });
     if (candidates.length === 0) {
       res.status(200).json({
         demoFallback: true,
@@ -2009,7 +2074,8 @@ app.post('/api/ai/research-text-topic', async (req, res) => {
         : 'Maths';
 
     const candidates = getOrderedCandidateKeys(
-      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 0
+      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 0,
+      { requestKeys: req.body?.aiKeys }
     );
     if (candidates.length === 0) {
       res.status(200).json({
@@ -2208,7 +2274,7 @@ app.post('/api/ai/stage1-scan', async (req, res) => {
 
     const candidates = getOrderedCandidateKeys(
       typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 0,
-      { preferVision: validImages.length > 0 }
+      { preferVision: validImages.length > 0, requestKeys: req.body?.aiKeys }
     );
     if (candidates.length === 0) {
       res.status(200).json({
@@ -2480,7 +2546,8 @@ app.post('/api/ai/stage2-research', async (req, res) => {
       : [];
 
     const candidates = getOrderedCandidateKeys(
-      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 1
+      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 1,
+      { requestKeys: req.body?.aiKeys }
     );
     if (candidates.length === 0) {
       res.status(200).json({
@@ -2728,7 +2795,8 @@ app.post('/api/ai/stage3-combined', async (req, res) => {
     }
 
     const candidates = getOrderedCandidateKeys(
-      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 0
+      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 0,
+      { requestKeys: req.body?.aiKeys }
     );
     if (candidates.length === 0) {
       res.status(200).json({
@@ -2932,7 +3000,8 @@ app.post('/api/ai/stage2-notes', async (req, res) => {
     }
 
     const candidates = getOrderedCandidateKeys(
-      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 0
+      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 0,
+      { requestKeys: req.body?.aiKeys }
     );
     if (candidates.length === 0) {
       res.status(200).json({
@@ -3088,7 +3157,8 @@ app.post('/api/ai/stage3-diagrams', async (req, res) => {
         : `${safeSubject} Topic`;
 
     const candidates = getOrderedCandidateKeys(
-      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 0
+      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 0,
+      { requestKeys: req.body?.aiKeys }
     );
     if (candidates.length === 0) {
       res.status(200).json({
@@ -3254,7 +3324,8 @@ app.post('/api/ai/stage3-homework', async (req, res) => {
     }
 
     const candidates = getOrderedCandidateKeys(
-      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 1
+      typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 1,
+      { requestKeys: req.body?.aiKeys }
     );
     if (candidates.length === 0) {
       res.status(200).json({
@@ -3484,7 +3555,8 @@ app.post('/api/ai/generate-test-questions', async (req, res) => {
     const candidates = isStudentByok
       ? sanitizeEphemeralStudentKeys(studentKeys)
       : getOrderedCandidateKeys(
-          typeof preferredKeyIndex === 'number' ? preferredKeyIndex : defaultKeyIdx
+          typeof preferredKeyIndex === 'number' ? preferredKeyIndex : defaultKeyIdx,
+          { requestKeys: req.body?.aiKeys }
         );
 
     if (candidates.length === 0) {
@@ -3892,7 +3964,8 @@ app.post('/api/ai/generate-test-batch', async (req, res) => {
     const candidates = isStudentByok
       ? sanitizeEphemeralStudentKeys(studentKeys)
       : getOrderedCandidateKeys(
-          typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 2
+          typeof preferredKeyIndex === 'number' ? preferredKeyIndex : 2,
+          { requestKeys: req.body?.aiKeys }
         );
     if (candidates.length === 0) {
       if (isStudentByok) {
@@ -4064,7 +4137,7 @@ app.post('/api/ai/word-meaning', async (req, res) => {
     }
     const safeCtx = (contextSentence || '').trim().slice(0, 260);
 
-    const candidates = getOrderedCandidateKeys(0);
+    const candidates = getOrderedCandidateKeys(0, { requestKeys: req.body?.aiKeys });
     if (candidates.length === 0) {
       res.json({ demoFallback: true });
       return;
@@ -4242,10 +4315,19 @@ app.post('/api/gemini/tts', async (req, res) => {
     const cleanText = rawText.slice(0, 900);
     const ttsPrompt = `Speak the following Indian classroom coaching documentary explanation in warm, natural, clear, enthusiastic Hindi (Hinglish for English/science terms) with smooth expressive pacing and zero robotic pauses:\n\n${cleanText}`;
 
-    // Collect available Gemini keys from Master Admin synced pool + server env fallback
+    // Collect available Gemini keys: request-supplied keys first (Vercel cold-start safe), then synced pool + server env fallback
     const today = serverTodayYMD();
     const now = Date.now();
-    const geminiCandidates: ServerAiKeyEntry[] = serverAiKeyPool.filter(
+    const requestGeminiKeys = sanitizeRequestAiKeys(req.body?.aiKeys);
+    const mergedTtsPool: ServerAiKeyEntry[] = [];
+    const seenTtsApiKeys = new Set<string>();
+    for (const k of [...requestGeminiKeys, ...serverAiKeyPool]) {
+      const trimmed = k.apiKey.trim();
+      if (!trimmed || seenTtsApiKeys.has(trimmed)) continue;
+      seenTtsApiKeys.add(trimmed);
+      mergedTtsPool.push(k);
+    }
+    const geminiCandidates: ServerAiKeyEntry[] = mergedTtsPool.filter(
       (k) =>
         k.provider === 'gemini' &&
         k.apiKey &&
@@ -4253,7 +4335,11 @@ app.post('/api/gemini/tts', async (req, res) => {
         (!k.cooldownUntil || k.cooldownUntil <= now)
     );
     const envGeminiKey = (process.env.GEMINI_API_KEY || '').trim();
-    if (envGeminiKey && !geminiCandidates.some((k) => k.apiKey === envGeminiKey)) {
+    if (
+      envGeminiKey &&
+      envGeminiKey !== 'MY_GEMINI_API_KEY' &&
+      !geminiCandidates.some((k) => k.apiKey === envGeminiKey)
+    ) {
       geminiCandidates.push({
         id: '__env_gemini__',
         provider: 'gemini',
@@ -4381,4 +4467,9 @@ async function startServer() {
   });
 }
 
-startServer();
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export { app };
+export default app;
